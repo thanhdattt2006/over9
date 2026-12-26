@@ -1,0 +1,82 @@
+{
+  "breathing_tired": [
+    "./assets/audio/cc0/breathing_tired.wav"
+  ],
+  "scream_horror": [
+    "./assets/audio/cc0/scream_horror.mp3"
+  ],
+  "scream_female": [
+    "./assets/audio/cc0/scream_female.ogg"
+  ],
+  "scream_female_high": [
+    "./assets/audio/cc0/scream_female_high.ogg"
+  ],
+  "female_distressed": [
+    "./assets/audio/cc0/female_distressed.ogg"
+  ],
+  "evil_cackle": [
+    "./assets/audio/cc0/evil_cackle.ogg"
+  ],
+  "evil_screech": [
+    "./assets/audio/cc0/evil_screech.ogg"
+  ],
+  "dog_bark": [
+    "./assets/audio/cc0/dog_bark.wav"
+  ],
+  "wolf_howl": [
+    "./assets/audio/cc0/wolf_howl.mp3"
+  ],
+  "tree_creak": [
+    "./assets/audio/cc0/tree_creak.ogg"
+  ],
+  "crickets_loop": [
+    "./assets/audio/cc0/crickets_loop.mp3"
+  ],
+  "thunder_long": [
+    "./assets/audio/cc0/thunder_long.ogg"
+  ],
+  "drowning_gurgle": [
+    "./assets/audio/cc0/drowning_gurgle.wav"
+  ],
+  "splash_heavy_a": [
+    "./assets/audio/cc0/splash_heavy_a.wav"
+  ],
+  "splash_heavy_b": [
+    "./assets/audio/cc0/splash_heavy_b.wav"
+  ],
+  "sand_footsteps": [
+    "./assets/audio/cc0/sand_footsteps.mp3"
+  ],
+  "footstep_real": [
+    "./assets/audio/cc0/footstep_real_0.ogg",
+    "./assets/audio/cc0/footstep_real_1.ogg",
+    "./assets/audio/cc0/footstep_real_2.ogg",
+    "./assets/audio/cc0/footstep_real_3.ogg",
+    "./assets/audio/cc0/footstep_real_4.ogg",
+    "./assets/audio/cc0/footstep_real_5.ogg",
+    "./assets/audio/cc0/footstep_real_6.ogg",
+    "./assets/audio/cc0/footstep_real_7.ogg"
+  ],
+  "horror_breathing": [
+    "./assets/audio/cc0/horror_breathing_0.mp3",
+    "./assets/audio/cc0/horror_breathing_1.ogg"
+  ],
+  "ghost_cry": [
+    "./assets/audio/cc0/ghost_cry_0.ogg",
+    "./assets/audio/cc0/ghost_cry_1.ogg",
+    "./assets/audio/cc0/ghost_cry_2.ogg",
+    "./assets/audio/cc0/ghost_cry_3.ogg"
+  ],
+  "ghost_moan": [
+    "./assets/audio/cc0/ghost_moan_0.mp3",
+    "./assets/audio/cc0/ghost_moan_1.mp3",
+    "./assets/audio/cc0/ghost_moan_2.mp3",
+    "./assets/audio/cc0/ghost_moan_3.mp3"
+  ],
+  "water_splash": [
+    "./assets/audio/cc0/water_splash_0.ogg",
+    "./assets/audio/cc0/water_splash_1.ogg",
+    "./assets/audio/cc0/water_splash_2.ogg",
+    "./assets/audio/cc0/water_splash_3.ogg"
+  ]
+}

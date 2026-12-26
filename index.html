@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HƠN CHÍN GIỜ</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Optional full-screen custom VHS video slot (public/assets/custom/video/) -->
+      <video id="vhs-video-overlay" playsinline muted></video>
+
+      <!-- Minimal Corner Overlay (Human First-Person POV — No Camera REC!) + Left-Side FPS Monitor -->
+      <div id="vhs-hud" aria-hidden="true">
+        <div class="vhs-top-left">
+          <pre id="fps-monitor" class="fps-good">FPS: -- (--ms)
+DRAW: -- · --k tris</pre>
+        </div>
+        <div class="vhs-top-right">
+          <div id="vhs-clock">21:07:00</div>
+        </div>
+      </div>
+
+      <!-- Fleeting 5s Minimal Controls Whisper at Spawn -->
+      <div id="intro-hint" aria-hidden="true">WASD đi · SHIFT chạy · F đèn điện thoại · TAB điện thoại · E tương tác</div>
+
+      <div id="crosshair" aria-hidden="true"></div>
+      <div id="subtitle-bar" aria-live="polite"></div>
+      <div id="interact-prompt"></div>
+      <div id="sms-toast"></div>
+
+      <!-- Unified Single Zalo · Ngoại Chat Modal ([TAB]) -->
+      <div id="phone-overlay">
+        <div class="phone-frame">
+          <div class="phone-status-bar">
+            <span id="phone-signal">▮▮▯▯ 4G</span>
+            <span id="phone-clock">21:07</span>
+            <span id="phone-battery">25%</span>
+          </div>
+          <div class="zalo-header">
+            <div class="zalo-avatar">N</div>
+            <div class="zalo-header-info">
+              <div class="zalo-contact-name">Ngoại</div>
+              <div id="zalo-status-sub" class="zalo-contact-sub">Vừa truy cập</div>
+            </div>
+          </div>
+          <div id="phone-messages-list" class="phone-panel active"></div>
+          <div class="phone-footer">[TAB] cất điện thoại</div>
+        </div>
+      </div>
+
+      <!-- Unified Settings Modal (accessible on Title Screen AND during Pause!) -->
+      <div id="settings-overlay">
+        <div class="settings-card">
+          <h2>CÀI ĐẶT HỆ THỐNG</h2>
+          <div class="settings-grid">
+            <label>
+              <span>Âm lượng tổng <em id="val-master">85%</em></span>
+              <input id="opt-master" type="range" min="0" max="1" step="0.05" value="0.85" />
+            </label>
+            <label>
+              <span>Âm thanh môi trường <em id="val-ambience">85%</em></span>
+              <input id="opt-ambience" type="range" min="0" max="1" step="0.05" value="0.85" />
+            </label>
+            <label>
+              <span>Hiệu ứng &amp; Hù dọa <em id="val-sfx">90%</em></span>
+              <input id="opt-sfx" type="range" min="0" max="1" step="0.05" value="0.9" />
+            </label>
+            <label>
+              <span>Độ sáng / Gamma <em id="val-brightness">108%</em></span>
+              <input id="opt-brightness" type="range" min="0.75" max="1.55" step="0.05" value="1.08" />
+            </label>
+            <label>
+              <span>Độ phân giải PS1</span>
+              <select id="opt-scale">
+                <option value="low">Siêu mượt (216p)</option>
+                <option value="med" selected>Chuẩn PS1 (288p)</option>
+                <option value="high">Sắc nét (360p)</option>
+              </select>
+            </label>
+            <label>
+              <span>Hiệu ứng VHS / Nhiễu màu</span>
+              <select id="opt-vhs">
+                <option value="off">Tắt (Sắc nét, 0 nhiễu màu)</option>
+                <option value="subtle" selected>Nhẹ (Khuyên dùng)</option>
+                <option value="heavy">Cổ điển (Băng cũ)</option>
+              </select>
+            </label>
+            <label>
+              <span>Độ nhạy chuột <em id="val-sens">1.0x</em></span>
+              <input id="opt-sens" type="range" min="0.4" max="2.0" step="0.1" value="1.0" />
+            </label>
+            <label class="checkbox-row">
+              <span>Hiện thanh đo FPS bên trái</span>
+              <input id="opt-fps" type="checkbox" checked />
+            </label>
+            <label class="checkbox-row">
+              <span>Đảo trục chuột dọc (Invert Y)</span>
+              <input id="opt-invert" type="checkbox" />
+            </label>
+          </div>
+          <div class="settings-actions">
+            <button id="btn-test-audio" type="button" class="secondary">NGHE THỬ ÂM THANH</button>
+            <button id="btn-close-settings" type="button">LƯU &amp; ĐÓNG</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay">
+        <div class="pause-card">
+          <h2>TẠM DỪNG</h2>
+          <div class="pause-actions">
+            <button id="btn-resume" type="button">TIẾP TỤC</button>
+            <button id="btn-open-settings-pause" type="button" class="secondary">CÀI ĐẶT</button>
+            <button id="btn-restart-pause" type="button" class="secondary">CHƠI LẠI</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimal Atmospheric Title Screen (Single-Line Title + Pre-Game Settings) -->
+      <div id="menu-overlay" class="visible">
+        <div class="menu-box">
+          <div class="tape-tag">21:07 · MIỀN TÂY · ĐEO TAI NGHE</div>
+          <h1>HƠN CHÍN GIỜ</h1>
+          <p class="menu-premise">
+            Đường băng qua cánh đồng về nhà ngoại tối om.<br />
+            Đi thẳng về nhà. Đừng quay đầu. Đừng thưa.
+          </p>
+          <div class="menu-actions">
+            <button id="btn-start" type="button" disabled>ĐANG TẢI...</button>
+            <button id="btn-open-settings-menu" type="button" class="secondary">CÀI ĐẶT</button>
+          </div>
+          <div class="menu-keys">WASD · SHIFT · F (Đèn điện thoại) · TAB (Điện thoại) · E</div>
+        </div>
+      </div>
+
+      <!-- Ending Overlay -->
+      <div id="ending-overlay">
+        <div class="ending-box">
+          <div id="ending-code" class="ending-code"></div>
+          <h2 id="ending-title"></h2>
+          <p id="ending-subtitle" class="ending-subtitle"></p>
+          <p id="ending-epilogue" class="ending-epilogue"></p>
+          <div id="ending-stats" class="ending-stats"></div>
+          <button id="btn-replay" type="button">CHƠI LẠI</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "_readme": "Drop your custom generated files into public/assets/custom/{models,images,audio,video}/ and list their filenames below (or run `npm run sync-custom` to auto-fill this manifest). Any slot left null uses the built-in Poly Haven GLB / generated art / Web Audio default.",
+  "models": {
+    "ghost_grandma": null,
+    "ghost_nonla": null,
+    "stray_dog": null,
+    "scarecrow": null
+  },
+  "images": {
+    "jumpscare_face": null,
+    "apparition_baba": null,
+    "apparition_nonla": null,
+    "canal_drowned_face": null
+  },
+  "audio": {
+    "voice_call_ut_oi": null,
+    "voice_whisper_behind": null,
+    "dog_howl_real": null,
+    "southern_night_ambience": null,
+    "slippers_mud": null,
+    "jumpscare_hit": null
+  },
+  "video": {
+    "jumpscare_cut": null,
+    "ending_camera_drop": null
+  }
+}

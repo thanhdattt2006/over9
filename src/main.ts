@@ -1,0 +1,819 @@
+import './style.css';
+import * as THREE from 'three';
+import { createVHSPipeline } from './render/vhsPass';
+import { setPS1DreadWobble } from './render/ps1Material';
+import { InHandPhoneRig } from './render/phoneRig';
+import { AssetManager } from './assets/assetManager';
+import { createRuralTextures } from './assets/textures';
+import { buildSouthernWorld, TRUE_HOUSE_Z, type SouthernWorld } from './world/southernWorld';
+import { PaddyStalkerSystem } from './world/paddyStalker';
+import { createStrikeFaceRig, type StrikeFaceRig } from './world/entityMesh';
+import { VHSSpatialAudioEngine } from './audio/audioEngine';
+import { PhoneHUD } from './ui/phoneHUD';
+import { FPSMonitor } from './ui/fpsMonitor';
+import { TricksterDirector } from './horror/tricksterDirector';
+import { DelayedJumpscareDirector } from './horror/jumpscareDirector';
+import {
+  loadSettings,
+  saveSettings,
+  type GameSettings,
+  type RenderScalePreset,
+  type VHSIntensityPreset,
+} from './game/settings';
+import { ENDINGS, type DoomReason, type EndingType, type GamePhase } from './game/types';
+
+// === LOAD PERSISTED SETTINGS ===
+const settings: GameSettings = loadSettings();
+
+// === CORE THREE.JS PS1/VHS SETUP ===
+const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(1);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.info.autoReset = false;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050911);
+const fog = new THREE.FogExp2(0x050911, 0.056);
+scene.fog = fog;
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 62);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+// Moody Southern night moonlight
+const ambientLight = new THREE.AmbientLight(0x1f2d47, 0.46);
+scene.add(ambientLight);
+const hemiLight = new THREE.HemisphereLight(0x2d4368, 0x0f1712, 0.38);
+scene.add(hemiLight);
+
+// Punchy wide smartphone LED flashlight + close-range spill fill onto flanking rice stalks
+const flashlight = new THREE.SpotLight(0xfff1d8, 76, 38, 0.62, 0.68, 1.05);
+const flashlightTarget = new THREE.Object3D();
+scene.add(flashlight, flashlightTarget);
+flashlight.target = flashlightTarget;
+
+const phoneSpillLight = new THREE.PointLight(0xaec4db, 5.4, 12.0, 1.35);
+phoneSpillLight.position.set(0.18, -0.1, -0.35);
+camera.add(phoneSpillLight);
+
+// 3D In-hand smartphone rig attached to camera
+const phoneRig = new InHandPhoneRig(camera);
+phoneRig.setVisible(false);
+
+const vhsPipeline = createVHSPipeline(renderer, scene, camera, settings.renderScale);
+const audio = new VHSSpatialAudioEngine();
+const hud = new PhoneHUD();
+const fpsMonitor = new FPSMonitor();
+const trickster = new TricksterDirector();
+const jumpscareDirector = new DelayedJumpscareDirector();
+const assetManager = new AssetManager();
+
+hud.onMessagePushed = (msg) => {
+  phoneRig.notifySms(msg.text, msg.isFake);
+};
+
+let world: SouthernWorld | null = null;
+let stalker: PaddyStalkerSystem | null = null;
+let strikeRig: StrikeFaceRig | null = null;
+
+// === GAME & PLAYER STATE ===
+let phase: GamePhase = 'loading';
+let isPaused = false;
+let yaw = 0;
+let pitch = -0.02;
+const playerPos = new THREE.Vector3(0, 1.65, 3.0);
+let velX = 0;
+let velZ = 0;
+let activeShake = 0;
+const PLAYER_RADIUS = 0.34;
+const EYE_HEIGHT = 1.65;
+
+let flashlightOn = true;
+let batteryPct = 25.0;
+let batteryDeadNotified = false;
+let headBobPhase = 0;
+let stepSoundCooldown = 0;
+let currentPromptAction: (() => void) | null = null;
+
+const keys = new Set<string>();
+const menuOverlay = document.getElementById('menu-overlay')!;
+const pauseOverlay = document.getElementById('pause-overlay')!;
+const settingsOverlay = document.getElementById('settings-overlay')!;
+const btnStart = document.getElementById('btn-start') as HTMLButtonElement;
+const btnResume = document.getElementById('btn-resume') as HTMLButtonElement;
+const btnRestartPause = document.getElementById('btn-restart-pause') as HTMLButtonElement;
+const btnReplay = document.getElementById('btn-replay') as HTMLButtonElement;
+const btnOpenSettingsMenu = document.getElementById('btn-open-settings-menu') as HTMLButtonElement;
+const btnOpenSettingsPause = document.getElementById('btn-open-settings-pause') as HTMLButtonElement;
+const btnCloseSettings = document.getElementById('btn-close-settings') as HTMLButtonElement;
+const btnTestAudio = document.getElementById('btn-test-audio') as HTMLButtonElement;
+
+// Settings inputs
+const optMaster = document.getElementById('opt-master') as HTMLInputElement;
+const optAmbience = document.getElementById('opt-ambience') as HTMLInputElement;
+const optSfx = document.getElementById('opt-sfx') as HTMLInputElement;
+const optBrightness = document.getElementById('opt-brightness') as HTMLInputElement;
+const optScale = document.getElementById('opt-scale') as HTMLSelectElement;
+const optVhs = document.getElementById('opt-vhs') as HTMLSelectElement;
+const optSens = document.getElementById('opt-sens') as HTMLInputElement;
+const optFps = document.getElementById('opt-fps') as HTMLInputElement;
+const optInvert = document.getElementById('opt-invert') as HTMLInputElement;
+
+const valMaster = document.getElementById('val-master')!;
+const valAmbience = document.getElementById('val-ambience')!;
+const valSfx = document.getElementById('val-sfx')!;
+const valBrightness = document.getElementById('val-brightness')!;
+const valSens = document.getElementById('val-sens')!;
+
+function applySettingsToUIAndEngine(): void {
+  optMaster.value = String(settings.masterVolume);
+  optAmbience.value = String(settings.ambienceVolume);
+  optSfx.value = String(settings.sfxVolume);
+  optBrightness.value = String(settings.brightness);
+  optScale.value = settings.renderScale;
+  optVhs.value = settings.vhsIntensity;
+  optSens.value = String(settings.mouseSensitivity);
+  optFps.checked = settings.showFps;
+  optInvert.checked = settings.invertY;
+
+  valMaster.textContent = `${Math.round(settings.masterVolume * 100)}%`;
+  valAmbience.textContent = `${Math.round(settings.ambienceVolume * 100)}%`;
+  valSfx.textContent = `${Math.round(settings.sfxVolume * 100)}%`;
+  valBrightness.textContent = `${Math.round(settings.brightness * 100)}%`;
+  valSens.textContent = `${settings.mouseSensitivity.toFixed(1)}x`;
+
+  audio.setVolumes(settings.masterVolume, settings.ambienceVolume, settings.sfxVolume);
+  fpsMonitor.setVisible(settings.showFps);
+  vhsPipeline.resize(window.innerWidth, window.innerHeight, settings.renderScale);
+  saveSettings(settings);
+}
+
+applySettingsToUIAndEngine();
+
+// Bind Pre-Game & Pause Settings Controls
+optMaster.addEventListener('input', () => {
+  settings.masterVolume = parseFloat(optMaster.value);
+  applySettingsToUIAndEngine();
+});
+optAmbience.addEventListener('input', () => {
+  settings.ambienceVolume = parseFloat(optAmbience.value);
+  applySettingsToUIAndEngine();
+});
+optSfx.addEventListener('input', () => {
+  settings.sfxVolume = parseFloat(optSfx.value);
+  applySettingsToUIAndEngine();
+});
+optBrightness.addEventListener('input', () => {
+  settings.brightness = parseFloat(optBrightness.value);
+  applySettingsToUIAndEngine();
+});
+optScale.addEventListener('change', () => {
+  settings.renderScale = optScale.value as RenderScalePreset;
+  applySettingsToUIAndEngine();
+});
+optVhs.addEventListener('change', () => {
+  settings.vhsIntensity = optVhs.value as VHSIntensityPreset;
+  applySettingsToUIAndEngine();
+});
+optSens.addEventListener('input', () => {
+  settings.mouseSensitivity = parseFloat(optSens.value);
+  applySettingsToUIAndEngine();
+});
+optFps.addEventListener('change', () => {
+  settings.showFps = optFps.checked;
+  applySettingsToUIAndEngine();
+});
+optInvert.addEventListener('change', () => {
+  settings.invertY = optInvert.checked;
+  applySettingsToUIAndEngine();
+});
+
+btnOpenSettingsMenu.addEventListener('click', () => {
+  settingsOverlay.classList.add('visible');
+});
+btnOpenSettingsPause.addEventListener('click', () => {
+  settingsOverlay.classList.add('visible');
+});
+btnCloseSettings.addEventListener('click', () => {
+  settingsOverlay.classList.remove('visible');
+});
+btnTestAudio.addEventListener('click', () => {
+  audio.unlock();
+  audio.setVolumes(settings.masterVolume, settings.ambienceVolume, settings.sfxVolume);
+  audio.playPhoneBuzz(false);
+  audio.playTapeStartClick();
+});
+
+function requestPointerLock(): void {
+  if (document.pointerLockElement !== canvas) {
+    try {
+      const res = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => undefined);
+      }
+    } catch {
+      // Ignore outside user gesture
+    }
+  }
+}
+
+function exitPointerLock(): void {
+  if (document.pointerLockElement) {
+    document.exitPointerLock();
+  }
+}
+
+function startNewRun(): void {
+  if (!world || !stalker || !strikeRig) return;
+
+  audio.unlock();
+  audio.setVolumes(settings.masterVolume, settings.ambienceVolume, settings.sfxVolume);
+  audio.restoreHorrorBus();
+  audio.setNatureSilence(false);
+  audio.setSubBassPressure(0);
+  audio.playTapeStartClick();
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const zParam = Number(urlParams.get('z'));
+  const startZ = Number.isFinite(zParam) && urlParams.has('z') ? THREE.MathUtils.clamp(zParam, -680, 18) : 3.0;
+  playerPos.set(0, EYE_HEIGHT, startZ);
+  velX = 0;
+  velZ = 0;
+  activeShake = 0;
+  yaw = 0;
+  pitch = -0.02;
+  camera.position.copy(playerPos);
+  camera.rotation.set(pitch, yaw, 0);
+
+  const batParam = Number(urlParams.get('bat'));
+  batteryPct = Number.isFinite(batParam) && urlParams.has('bat') ? THREE.MathUtils.clamp(batParam, 0, 100) : 25.0;
+  flashlightOn = batteryPct > 0;
+  batteryDeadNotified = batteryPct <= 0;
+  headBobPhase = 0;
+  currentPromptAction = null;
+  keys.clear();
+
+  hud.reset();
+  trickster.reset(world, hud);
+  stalker.reset();
+  jumpscareDirector.reset(world, strikeRig);
+
+  phase = 'playing';
+  isPaused = false;
+  menuOverlay.classList.remove('visible');
+  pauseOverlay.classList.remove('visible');
+  settingsOverlay.classList.remove('visible');
+  hud.setHudVisible(true);
+  phoneRig.setIncomingCall(false);
+  phoneRig.setVisible(true);
+  requestPointerLock();
+}
+
+function triggerDoom(reason: DoomReason): void {
+  if (phase !== 'playing') return;
+  phase = 'doom_sequence';
+  hud.togglePhone(false);
+  currentPromptAction = null;
+  jumpscareDirector.start(reason, camera, audio, hud);
+}
+
+function finishEnding(endingType: EndingType): void {
+  phase = 'ending';
+  exitPointerLock();
+  phoneRig.setVisible(false);
+  phoneSpillLight.intensity = 0;
+  audio.silenceAllHorror();
+  audio.setSubBassPressure(0);
+  audio.setNatureSilence(endingType !== 'true_home');
+  hud.showEnding(ENDINGS[endingType], {
+    yangFlames: trickster.yangFlames,
+    rulesBroken: trickster.rulesBroken,
+    elapsedSec: trickster.elapsedSec,
+  });
+}
+
+btnStart.addEventListener('click', () => {
+  // Automatically enter full-screen mode on Start button click for maximum POV horror immersion!
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    void document.documentElement.requestFullscreen().catch(() => undefined);
+  }
+  startNewRun();
+});
+btnReplay.addEventListener('click', () => startNewRun());
+btnRestartPause.addEventListener('click', () => startNewRun());
+
+btnResume.addEventListener('click', () => {
+  if (phase === 'playing' || phase === 'doom_sequence') {
+    isPaused = false;
+    pauseOverlay.classList.remove('visible');
+    settingsOverlay.classList.remove('visible');
+    requestPointerLock();
+  }
+});
+
+canvas.addEventListener('click', () => {
+  if (
+    (phase === 'playing' || phase === 'doom_sequence') &&
+    !isPaused &&
+    !hud.phoneOpen &&
+    !settingsOverlay.classList.contains('visible')
+  ) {
+    audio.unlock();
+    requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  if (!locked && phase === 'playing' && !hud.phoneOpen) {
+    isPaused = true;
+    keys.clear();
+    pauseOverlay.classList.add('visible');
+  } else if (locked) {
+    isPaused = false;
+    pauseOverlay.classList.remove('visible');
+    settingsOverlay.classList.remove('visible');
+  }
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  if (phase !== 'playing' && phase !== 'doom_sequence') return;
+  if (isPaused || hud.phoneOpen) return;
+
+  const sens = 0.0022 * settings.mouseSensitivity;
+  const ySign = settings.invertY ? 1 : -1;
+  yaw -= e.movementX * sens;
+  pitch = THREE.MathUtils.clamp(pitch + ySign * e.movementY * sens, -1.25, 1.15);
+});
+
+window.addEventListener('blur', () => {
+  keys.clear();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && settingsOverlay.classList.contains('visible')) {
+    settingsOverlay.classList.remove('visible');
+    return;
+  }
+  if (phase !== 'playing' && phase !== 'doom_sequence') return;
+
+  if (e.code === 'Tab') {
+    e.preventDefault();
+    if (phase === 'playing' && !isPaused) {
+      if (batteryPct <= 0 && !hud.phoneOpen) {
+        audio.playFlashlightClick();
+        phoneRig.flashDeadBattery();
+        hud.showSubtitle('Điện thoại sập nguồn (0%)...', 2.4, false);
+        return;
+      }
+      const opened = hud.togglePhone();
+      audio.playFlashlightClick();
+      if (opened) {
+        keys.clear();
+        exitPointerLock();
+      } else {
+        requestPointerLock();
+      }
+    }
+    return;
+  }
+
+  if (e.code === 'Escape' && hud.phoneOpen) {
+    hud.togglePhone(false);
+    requestPointerLock();
+    return;
+  }
+
+  if (isPaused || hud.phoneOpen) return;
+  keys.add(e.code);
+
+  if (e.code === 'KeyF' && phase === 'playing') {
+    if (batteryPct <= 0) {
+      flashlightOn = false;
+      audio.playFlashlightClick();
+      phoneRig.flashDeadBattery();
+      hud.showSubtitle('Điện thoại hết pin rồi...', 2.4, false);
+    } else {
+      flashlightOn = !flashlightOn;
+      audio.playFlashlightClick();
+    }
+  }
+
+  if (e.code === 'KeyE' && phase === 'playing' && currentPromptAction) {
+    currentPromptAction();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+});
+
+const handleResize = (): void => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  vhsPipeline.resize(window.innerWidth, window.innerHeight, settings.renderScale);
+};
+window.addEventListener('resize', handleResize);
+document.addEventListener('fullscreenchange', handleResize);
+
+function moveWithCollision(dx: number, dz: number): void {
+  if (!world) return;
+  const cols = world.colliders;
+  const tryMove = (nx: number, nz: number): boolean => {
+    for (let i = 0; i < cols.length; i++) {
+      const c = cols[i];
+      if (!c.solid) continue;
+      if (
+        nx + PLAYER_RADIUS > c.minX &&
+        nx - PLAYER_RADIUS < c.maxX &&
+        nz + PLAYER_RADIUS > c.minZ &&
+        nz - PLAYER_RADIUS < c.maxZ
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (tryMove(playerPos.x + dx, playerPos.z)) playerPos.x += dx;
+  if (tryMove(playerPos.x, playerPos.z + dz)) playerPos.z += dz;
+}
+
+// === ASYNC BOOTSTRAP (LIGHTWEIGHT <3MB ASSETS -> LOADS IN ~1 SECOND!) ===
+async function bootstrap(): Promise<void> {
+  await assetManager.init();
+  const textures = createRuralTextures(assetManager);
+  world = buildSouthernWorld(scene, assetManager, textures);
+  stalker = new PaddyStalkerSystem(scene, assetManager, textures);
+  strikeRig = createStrikeFaceRig(textures);
+  scene.add(strikeRig.group);
+
+  audio.initFromAssets(assetManager);
+  jumpscareDirector.initFromAssets(assetManager);
+
+  phase = 'menu';
+  btnStart.disabled = false;
+  btnStart.textContent = 'BẮT ĐẦU ĐI VỀ NHÀ';
+}
+
+void bootstrap();
+
+// === MAIN ZERO-GC 60 FPS GAME LOOP ===
+const clock = new THREE.Clock();
+const _lookDir = new THREE.Vector3();
+const _flashOff = new THREE.Vector3();
+const _desiredTarget = new THREE.Vector3();
+const _flashAim = new THREE.Vector3(0, 1.5, -8);
+const _audioCtxState = {
+  isSprinting: false,
+  onBridge: false,
+  polePositionsZ: [] as number[],
+  shrinePositions: [] as THREE.Vector3[],
+};
+const _stalkerCbs = {
+  onPeekerDuck: (pos: THREE.Vector3) => {
+    audio.playRiceSplash(pos);
+    audio.triggerPlayerStartle(0.72);
+  },
+  onRustleStep: (pos: THREE.Vector3) => audio.playParallelRiceStep(pos),
+  onLightningFlash: () => {
+    audio.playDistantRumble();
+    audio.triggerPlayerStartle(0.82);
+  },
+};
+
+function animate(): void {
+  requestAnimationFrame(animate);
+  const frameStart = performance.now();
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
+  const elapsed = clock.getElapsedTime();
+  renderer.info.reset();
+
+  let dread = 0.16;
+  let chill = 0.0;
+  let trackingTear = 0.02;
+  let flashEffect = 0.0;
+  let negativeFlash = 0.0;
+  let staticSnow = 0.0;
+  let submergeTint = 0.0;
+  let eyelidBlackout = 0.0;
+  let processionProgress = -1;
+
+  if (world && (phase === 'menu' || phase === 'loading')) {
+    phoneSpillLight.intensity = 3.5;
+    phoneRig.setVisible(false);
+    // Warm Opening Café vantage panning softly toward the dark rural lane ahead!
+    camera.position.set(1.2 + Math.sin(elapsed * 0.25) * 0.3, 1.65, 6.2);
+    camera.rotation.set(-0.02, 0.22 + Math.sin(elapsed * 0.18) * 0.18, 0);
+    flashlight.intensity = 52.0;
+    flashlight.position.copy(camera.position);
+    _lookDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    flashlightTarget.position.copy(camera.position).addScaledVector(_lookDir, 12);
+    world.update(dt, elapsed, 0.12, -1, camera.position, flashlight.position, _lookDir, true, fog.density);
+  } else if (world && stalker && phase === 'playing' && !isPaused) {
+    const inMud = world.isInMudMargin(playerPos.x, playerPos.z);
+    const onBridge = world.isOnWoodenBridge(playerPos.x, playerPos.z);
+    const onTile = world.isOnTiledFloor(playerPos.x, playerPos.z);
+
+    let targetVx = 0;
+    let targetVz = 0;
+    let isSprinting = false;
+
+    if (!hud.phoneOpen) {
+      let forwardInput = 0;
+      let strafeInput = 0;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) forwardInput += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) forwardInput -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) strafeInput += 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) strafeInput -= 1;
+
+      if (forwardInput !== 0 || strafeInput !== 0) {
+        const len = Math.hypot(forwardInput, strafeInput);
+        forwardInput /= len;
+        strafeInput /= len;
+
+        isSprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !inMud;
+        const speed = (isSprinting ? 2.85 : 1.92) * (inMud ? 0.58 : 1.0);
+
+        const fwdX = -Math.sin(yaw);
+        const fwdZ = -Math.cos(yaw);
+        const rightX = Math.cos(yaw);
+        const rightZ = -Math.sin(yaw);
+
+        targetVx = (fwdX * forwardInput + rightX * strafeInput) * speed;
+        targetVz = (fwdZ * forwardInput + rightZ * strafeInput) * speed;
+      }
+    }
+
+    // Smooth inertia damping removes jitter when starting/stopping or crossing mud shoulder
+    const accel = 1 - Math.exp(-13 * dt);
+    velX += (targetVx - velX) * accel;
+    velZ += (targetVz - velZ) * accel;
+    const moveSpeed = Math.hypot(velX, velZ);
+
+    if (moveSpeed > 0.04) {
+      moveWithCollision(velX * dt, velZ * dt);
+      headBobPhase += dt * (isSprinting ? 10.0 : 7.0);
+      stepSoundCooldown -= dt;
+      if (stepSoundCooldown <= 0) {
+        audio.playFootstep(onBridge ? 'wood' : onTile ? 'tile' : inMud ? 'mud' : 'dirt', isSprinting);
+        stepSoundCooldown = isSprinting ? 0.36 : 0.52;
+      }
+    }
+
+    const bobY = moveSpeed > 0.15 ? Math.sin(headBobPhase) * 0.036 : Math.sin(elapsed * 1.4) * 0.007;
+    const bobX = moveSpeed > 0.15 ? Math.cos(headBobPhase * 0.5) * 0.018 : 0;
+    // Gently raise eye height by +0.24m when stepping onto Grandma's raised porch & living room!
+    const porchLift =
+      playerPos.x > 6.8 && playerPos.z < TRUE_HOUSE_Z + 6 && playerPos.z > TRUE_HOUSE_Z - 6 ? 0.24 : 0;
+
+    activeShake = Math.max(0, activeShake - dt * 2.4);
+    const shakeX = activeShake > 0.01 ? (Math.random() - 0.5) * 0.09 * activeShake : 0;
+    const shakeY = activeShake > 0.01 ? (Math.random() - 0.5) * 0.09 * activeShake : 0;
+    const shakeRoll = activeShake > 0.01 ? (Math.random() - 0.5) * 0.08 * activeShake : 0;
+
+    camera.position.set(playerPos.x + bobX + shakeX, EYE_HEIGHT + porchLift + bobY + shakeY, playerPos.z);
+    camera.rotation.set(pitch, yaw, shakeRoll);
+
+    // Real battery drain: 25% -> 0% (faster with phone torch ON, gentle idle drain when OFF)
+    if (batteryPct > 0) {
+      const drainRate = flashlightOn ? 0.068 : 0.008;
+      batteryPct = Math.max(0, batteryPct - dt * drainRate);
+    }
+    if (batteryPct <= 0) {
+      if (flashlightOn || !batteryDeadNotified) {
+        flashlightOn = false;
+        batteryDeadNotified = true;
+        audio.playFlashlightClick();
+        phoneRig.flashDeadBattery();
+        if (hud.phoneOpen) {
+          hud.togglePhone(false);
+          requestPointerLock();
+        }
+        hud.showSubtitle('Điện thoại hết pin rồi... đèn tắt phụt.', 3.2, true);
+      }
+    }
+
+    const lowBatFlicker =
+      batteryPct > 0 && batteryPct <= 5 && Math.sin(elapsed * 23) * Math.sin(elapsed * 7.3) > 0.68 ? 0.45 : 1.0;
+    const lowFlameFlicker = trickster.yangFlames <= 1 && Math.sin(elapsed * 29) > 0.72 ? 0.22 : 1.0;
+    const lightMult = lowBatFlicker * lowFlameFlicker;
+    flashlight.intensity = flashlightOn && batteryPct > 0 ? 76.0 * lightMult : 0.0;
+    phoneSpillLight.intensity =
+      batteryPct <= 0 ? 0.0 : flashlightOn ? 5.4 * lightMult : 0.45;
+
+    _flashOff.set(0.24, -0.2, -0.32).applyQuaternion(camera.quaternion);
+    flashlight.position.copy(camera.position).add(_flashOff);
+    _lookDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    _desiredTarget.copy(camera.position).addScaledVector(_lookDir, 12);
+    _flashAim.lerp(_desiredTarget, Math.min(1, dt * 12));
+    flashlightTarget.position.copy(_flashAim);
+
+    const dirResult = trickster.update(
+      dt,
+      playerPos,
+      yaw,
+      pitch,
+      moveSpeed,
+      flashlightOn,
+      hud.phoneOpen,
+      world,
+      stalker,
+      audio,
+      hud
+    );
+
+    const stalkerOut = stalker.update(
+      dt,
+      playerPos,
+      camera,
+      flashlightOn,
+      world.riceWindUniforms.uRustlePos.value,
+      _stalkerCbs
+    );
+
+    dread = dirResult.dread;
+    chill = dirResult.chill;
+    if (dirResult.cameraPitchKick !== 0) {
+      pitch = THREE.MathUtils.clamp(pitch + dirResult.cameraPitchKick, -1.25, 1.15);
+    }
+    if (dirResult.cameraShake > activeShake) {
+      activeShake = dirResult.cameraShake;
+    }
+    trackingTear = Math.max(dirResult.trackingTear, stalkerOut.lightningFlashIntensity * 0.42);
+    flashEffect = stalkerOut.lightningFlashIntensity * 0.16;
+    processionProgress = dirResult.processionProgress;
+    fog.density = THREE.MathUtils.lerp(fog.density, dirResult.fogDensity, dt * 1.8);
+
+    hud.setClock(dirResult.clockText, dirResult.phoneClockText, dirResult.clockGlitched);
+    hud.setSignalAndBattery(dirResult.signalBars, batteryPct);
+    hud.setPrompt(dirResult.activePromptLabel, dirResult.activePromptBait);
+    currentPromptAction = dirResult.activePromptAction;
+
+    phoneRig.setIncomingCall(dirResult.incomingFakeCall && batteryPct > 0);
+    phoneRig.update(dt, elapsed, {
+      walkBob: headBobPhase,
+      isMoving: moveSpeed > 0.15,
+      dread,
+      yangFlames: trickster.yangFlames,
+      phoneOpen: hud.phoneOpen,
+      flashlightOn,
+      clock: dirResult.phoneClockText,
+      signalBars: dirResult.signalBars,
+      batteryPct,
+    });
+
+    world.update(
+      dt,
+      elapsed,
+      dread,
+      processionProgress,
+      camera.position,
+      flashlight.position,
+      _lookDir,
+      flashlightOn,
+      fog.density,
+      stalkerOut.lightningFlashIntensity
+    );
+    _audioCtxState.isSprinting = isSprinting;
+    _audioCtxState.onBridge = onBridge;
+    _audioCtxState.polePositionsZ = world.polePositionsZ;
+    _audioCtxState.shrinePositions = world.shrinePositions;
+    audio.update(dt, camera, dread, trickster.yangFlames, _audioCtxState);
+    hud.update(dt);
+
+    if (dirResult.trueEndingTriggered) {
+      finishEnding('true_home');
+    } else if (dirResult.doomTriggered) {
+      triggerDoom(dirResult.doomTriggered);
+    }
+  } else if (world && strikeRig && phase === 'doom_sequence') {
+    const seq = jumpscareDirector.update(
+      dt,
+      elapsed,
+      camera,
+      flashlight,
+      strikeRig,
+      world,
+      audio,
+      hud,
+      (endingType) => finishEnding(endingType)
+    );
+
+    phoneRig.setVisible(!seq.lockLook);
+    phoneSpillLight.intensity = !seq.lockLook && flashlightOn ? 4.5 : 0.0;
+
+    if (!seq.lockMovement && !isPaused) {
+      let forwardInput = 0;
+      let strafeInput = 0;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) forwardInput += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) forwardInput -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) strafeInput += 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) strafeInput -= 1;
+      if (forwardInput !== 0 || strafeInput !== 0) {
+        const len = Math.hypot(forwardInput, strafeInput);
+        forwardInput /= len;
+        strafeInput /= len;
+        const speed = 1.9;
+        const fwdX = -Math.sin(yaw);
+        const fwdZ = -Math.cos(yaw);
+        const rightX = Math.cos(yaw);
+        const rightZ = -Math.sin(yaw);
+        moveWithCollision(
+          (fwdX * forwardInput + rightX * strafeInput) * speed * dt,
+          (fwdZ * forwardInput + rightZ * strafeInput) * speed * dt
+        );
+        headBobPhase += dt * 6.5;
+        stepSoundCooldown -= dt;
+        if (stepSoundCooldown <= 0) {
+          const onBridgeNow = world.isOnWoodenBridge(playerPos.x, playerPos.z);
+          audio.playFootstep(onBridgeNow ? 'wood' : 'dirt', false);
+          stepSoundCooldown = 0.52;
+        }
+      }
+      camera.position.set(playerPos.x, EYE_HEIGHT + Math.sin(headBobPhase) * 0.025, playerPos.z);
+    }
+
+    if (!seq.lockLook) {
+      camera.rotation.set(pitch, yaw, 0);
+      flashlight.position.copy(camera.position);
+      _lookDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      flashlightTarget.position.copy(camera.position).addScaledVector(_lookDir, 10);
+      flashlight.intensity = flashlightOn && batteryPct > 0 ? 72.0 : 0.0;
+
+      // Keep normal ticking clock & calm smartphone during Beat 1-3 so player genuinely feels safe!
+      trickster.elapsedSec += dt;
+      const totalSec = 21 * 3600 + 7 * 60 + Math.floor(trickster.elapsedSec);
+      const hh = String(Math.floor(totalSec / 3600) % 24).padStart(2, '0');
+      const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(totalSec % 60).padStart(2, '0');
+      const normalClock = `${hh}:${mm}:${ss}`;
+      const normalPhoneClock = `${hh}:${mm}`;
+      hud.setClock(normalClock, normalPhoneClock, false);
+      phoneRig.update(dt, elapsed, {
+        walkBob: headBobPhase,
+        isMoving: keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD'),
+        dread: 0.08,
+        yangFlames: 3,
+        phoneOpen: false,
+        flashlightOn,
+        clock: normalPhoneClock,
+        signalBars: 2,
+        batteryPct,
+      });
+    }
+
+    dread = seq.dreadOverride ?? 0.08;
+    trackingTear = seq.trackingTear;
+    flashEffect = seq.flash;
+    negativeFlash = seq.negativeFlash;
+    staticSnow = seq.staticSnow;
+    submergeTint = seq.submergeTint;
+    eyelidBlackout = seq.eyelidBlackout;
+    if (seq.clockOverride) {
+      hud.setClock(seq.clockOverride, seq.clockOverride.slice(0, 5), true);
+    }
+
+    world.update(
+      dt,
+      elapsed,
+      dread,
+      -1,
+      camera.position,
+      flashlight.position,
+      _lookDir,
+      flashlightOn,
+      fog.density,
+      0
+    );
+    audio.update(dt, camera, dread, trickster.yangFlames);
+    hud.update(dt);
+  }
+
+  setPS1DreadWobble(dread);
+  vhsPipeline.update(elapsed, {
+    dread,
+    chill,
+    trackingTear,
+    flash: flashEffect,
+    negativeFlash,
+    staticSnow,
+    submergeTint,
+    eyelidBlackout,
+    brightness: settings.brightness,
+    vhsIntensity: settings.vhsIntensity,
+  });
+  vhsPipeline.render();
+  const workMs = performance.now() - frameStart;
+  fpsMonitor.tick(rawDt, workMs, renderer);
+}
+
+animate();
