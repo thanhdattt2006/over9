@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // Relative base ensures seamless deployment on GitHub Pages subpaths
-  // (https://<user>.github.io/<repo>/) as well as custom domains and local dev.
+  // Relative base works identically on custom domains (https://over9.tdat.dev/),
+  // GitHub Pages subpaths (https://<user>.github.io/over9/), and local dev/preview.
   base: './',
   server: {
     port: 5173,

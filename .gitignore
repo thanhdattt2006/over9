@@ -1,8 +1,45 @@
-node_modules
-dist
-.DS_Store
-Thumbs.db
+# Dependencies
+node_modules/
+
+# Production & build outputs
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Vite & tool caches
+.vite/
+.cache/
+coverage/
+tmp/
+temp/
+
+# Logs
+logs/
 *.log
-*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local & environment files
 .env
 .env.*
+*.local
+
+# Editors & IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*~
+
+# Operating system files
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
