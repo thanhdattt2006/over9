@@ -21,7 +21,7 @@ import {
   type RenderScalePreset,
   type VHSIntensityPreset,
 } from './game/settings';
-import { ENDINGS, type DoomReason, type EndingType, type GamePhase } from './game/types';
+import { ENDINGS, formatHorrorClock, type DoomReason, type EndingType, type GamePhase } from './game/types';
 import { StaminaSystem } from './game/stamina';
 
 // === LOAD PERSISTED SETTINGS ===
@@ -53,8 +53,8 @@ scene.add(ambientLight);
 const hemiLight = new THREE.HemisphereLight(0x2d4368, 0x0f1712, 0.38);
 scene.add(hemiLight);
 
-// Punchy wide smartphone LED flashlight + close-range spill fill onto flanking rice stalks
-const flashlight = new THREE.SpotLight(0xfff1d8, 76, 38, 0.62, 0.68, 1.05);
+// Punchy wide smartphone LED flashlight (+13% reach: 43m) + close-range spill fill onto flanking rice stalks
+const flashlight = new THREE.SpotLight(0xfff1d8, 78, 43, 0.62, 0.68, 1.02);
 const flashlightTarget = new THREE.Object3D();
 scene.add(flashlight, flashlightTarget);
 flashlight.target = flashlightTarget;
@@ -265,6 +265,11 @@ function startNewRun(): void {
   const initStamina =
     Number.isFinite(stamParam) && urlParams.has('stamina') ? THREE.MathUtils.clamp(stamParam, 0, 100) : 100;
   stamina.reset(initStamina);
+  const gasParam = Number(urlParams.get('gas'));
+  const initGas = Number.isFinite(gasParam) && urlParams.has('gas') ? THREE.MathUtils.clamp(gasParam, 0, 100) : 66.0;
+  const flamesParam = Number(urlParams.get('flames'));
+  const initFlames =
+    Number.isFinite(flamesParam) && urlParams.has('flames') ? THREE.MathUtils.clamp(flamesParam, 1, 3) : 3;
   currentFov = BASE_FOV;
   camera.fov = BASE_FOV;
   camera.updateProjectionMatrix();
@@ -279,15 +284,15 @@ function startNewRun(): void {
   phoneSpillLight.decay = 1.35;
 
   hud.reset();
-  trickster.reset(world, hud);
+  trickster.reset(world, hud, initFlames);
   stalker.reset();
   jumpscareDirector.reset(world, strikeRig);
-  lighterRig?.reset();
+  lighterRig?.reset(initGas);
   audio.setLighterBurnLoop(false);
 
   if (urlParams.get('lighter') === '1' && lighterRig) {
     flashlightOn = false;
-    lighterRig.strikeIgnite(0, 3);
+    lighterRig.strikeIgnite(0, initFlames);
   }
 
   phase = 'playing';
@@ -391,7 +396,12 @@ function toggleFlashlight(): void {
     flashlightOn = false;
     audio.playFlashlightClick();
     phoneRig.flashDeadBattery();
-    hud.showSubtitle('Điện thoại hết pin rồi... bấm [G] bật bật lửa.', 2.8, false);
+    const msg = lighterRig?.isOutOfGas
+      ? 'Điện thoại hết pin, bật lửa cũng cạn sạch gas rồi...'
+      : trickster.yangFlames <= 1
+        ? 'Điện thoại hết pin rồi... dương khí yếu, bật lửa không bắt được.'
+        : 'Điện thoại hết pin rồi... bấm [G] bật bật lửa.';
+    hud.showSubtitle(msg, 2.8, Boolean(lighterRig?.isOutOfGas || trickster.yangFlames <= 1));
   } else {
     flashlightOn = !flashlightOn;
     audio.playFlashlightClick();
@@ -410,14 +420,24 @@ function toggleLighter(): void {
     audio.playLighterClose();
     audio.setLighterBurnLoop(false);
   } else {
-    if (flashlightOn) {
+    if (flashlightOn && !lighterRig.isOutOfGas && trickster.yangFlames > 1) {
       flashlightOn = false;
       audio.playFlashlightClick();
     }
     const res = lighterRig.strikeIgnite(lastDread, trickster.yangFlames);
     audio.playLighterFlick(res.ignited);
-    if (res.misfired) {
-      hud.showSubtitle('Đá lửa xẹt... chưa bắt lửa.', 1.7, false);
+    if (res.outOfGas) {
+      hud.showSubtitle(
+        batteryPct > 0
+          ? 'Bật lửa hết gas rồi... phải dùng đèn điện thoại [F].'
+          : 'Hết sạch gas, điện thoại cũng sập nguồn rồi...',
+        2.8,
+        batteryPct <= 0
+      );
+    } else if (res.blockedByYangOne) {
+      hud.showSubtitle('Dương khí yếu quá... bật lửa không bắt được nữa, chỉ còn đèn điện thoại [F].', 3.0, true);
+    } else if (res.misfired) {
+      hud.showSubtitle('Đá lửa xẹt... âm khí nặng, chưa bắt lửa.', 1.7, false);
     }
   }
 }
@@ -671,9 +691,9 @@ function animate(): void {
     camera.position.set(playerPos.x + bobX + shakeX, EYE_HEIGHT + porchLift + bobY + shakeY, playerPos.z);
     camera.rotation.set(pitch, yaw, shakeRoll);
 
-    // Real battery drain: 25% -> 0% (faster with phone torch ON, gentle idle drain when OFF)
+    // Real battery drain: 25% -> 0% (~4m23s torch ON at 0.095%/s -> pairs with 66% lighter gas & 12 streetlamps!)
     if (batteryPct > 0) {
-      const drainRate = flashlightOn ? 0.068 : 0.008;
+      const drainRate = flashlightOn ? 0.095 : 0.008;
       batteryPct = Math.max(0, batteryPct - dt * drainRate);
     }
     if (batteryPct <= 0) {
@@ -686,7 +706,14 @@ function animate(): void {
           hud.togglePhone(false);
           requestPointerLock();
         }
-        hud.showSubtitle('Điện thoại hết pin rồi... bấm [G] bật bật lửa dự phòng.', 3.6, true);
+        const gasLeft = lighterRig ? !lighterRig.isOutOfGas && trickster.yangFlames > 1 : false;
+        hud.showSubtitle(
+          gasLeft
+            ? 'Điện thoại hết pin rồi... bấm [G] bật bật lửa dự phòng.'
+            : 'Điện thoại sập nguồn rồi... không còn ánh sáng nào nữa.',
+          3.6,
+          true
+        );
       }
     }
 
@@ -694,7 +721,7 @@ function animate(): void {
       batteryPct > 0 && batteryPct <= 5 && Math.sin(elapsed * 23) * Math.sin(elapsed * 7.3) > 0.68 ? 0.45 : 1.0;
     const lowFlameFlicker = trickster.yangFlames <= 1 && Math.sin(elapsed * 29) > 0.72 ? 0.22 : 1.0;
     const lightMult = lowBatFlicker * lowFlameFlicker;
-    flashlight.intensity = flashlightOn && batteryPct > 0 ? 76.0 * lightMult : 0.0;
+    flashlight.intensity = flashlightOn && batteryPct > 0 ? 78.0 * lightMult : 0.0;
 
     _flashOff.set(0.24, -0.2, -0.32).applyQuaternion(camera.quaternion);
     flashlight.position.copy(camera.position).add(_flashOff);
@@ -703,6 +730,7 @@ function animate(): void {
     _flashAim.lerp(_desiredTarget, Math.min(1, dt * 12));
     flashlightTarget.position.copy(_flashAim);
 
+    const hasAnyPersonalLight = (flashlightOn && batteryPct > 0) || Boolean(lighterRig?.isLit);
     const dirResult = trickster.update(
       dt,
       playerPos,
@@ -710,6 +738,7 @@ function animate(): void {
       pitch,
       moveSpeed,
       flashlightOn,
+      hasAnyPersonalLight,
       hud.phoneOpen,
       world,
       stalker,
@@ -747,6 +776,28 @@ function animate(): void {
           spiritHint: dirResult.spiritHint,
         })
       : null;
+
+    if (lighterOut?.justLowGasWarning) {
+      hud.showSubtitle('Ngọn lửa yếu hẳn, chập chờn... bật lửa sắp cạn gas.', 2.8, false);
+    } else if (lighterOut?.justRanOutOfGas) {
+      audio.playLighterBlowOut();
+      audio.setLighterBurnLoop(false);
+      hud.showSubtitle(
+        batteryPct > 0
+          ? 'Bật lửa cạn sạch gas rồi... chuyển sang đèn điện thoại [F].'
+          : 'Bật lửa cạn sạch gas rồi... tối thui rồi.',
+        3.2,
+        true
+      );
+    } else if (lighterOut?.justSnuffedByYangOne) {
+      audio.playLighterBlowOut();
+      audio.setLighterBurnLoop(false);
+      hud.showSubtitle('Dương khí yếu quá... ngọn lửa phụt tắt hẳn.', 3.0, true);
+    } else if (lighterOut?.justSnuffedByYin) {
+      audio.playLighterBlowOut();
+      audio.setLighterBurnLoop(false);
+      hud.showSubtitle('Âm khí nặng làm ngọn lửa phụt tắt...', 2.2, true);
+    }
 
     audio.setLighterBurnLoop(
       Boolean(lighterRig?.isLit),
@@ -912,15 +963,10 @@ function animate(): void {
       flashlightTarget.position.copy(camera.position).addScaledVector(_lookDir, 10);
       flashlight.intensity = flashlightOn && batteryPct > 0 ? 72.0 : 0.0;
 
-      // Keep normal ticking clock & calm smartphone during Beat 1-3 so player genuinely feels safe!
+      // Keep fast-ticking 5x clock & calm smartphone during Beat 1-3 so player genuinely feels safe!
       trickster.elapsedSec += dt;
-      const totalSec = 21 * 3600 + 7 * 60 + Math.floor(trickster.elapsedSec);
-      const hh = String(Math.floor(totalSec / 3600) % 24).padStart(2, '0');
-      const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-      const ss = String(totalSec % 60).padStart(2, '0');
-      const normalClock = `${hh}:${mm}:${ss}`;
-      const normalPhoneClock = `${hh}:${mm}`;
-      hud.setClock(normalClock, normalPhoneClock, false);
+      const normalClock = formatHorrorClock(trickster.elapsedSec);
+      hud.setClock(normalClock.full, normalClock.short, false);
       phoneRig.update(dt, elapsed, {
         walkBob: headBobPhase,
         isMoving: keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD'),
@@ -928,7 +974,7 @@ function animate(): void {
         yangFlames: 3,
         phoneOpen: false,
         flashlightOn,
-        clock: normalPhoneClock,
+        clock: normalClock.short,
         signalBars: 2,
         batteryPct,
       });

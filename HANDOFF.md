@@ -2,7 +2,7 @@
 
 > **Mục đích file này:** Cung cấp toàn bộ ngữ cảnh hiện tại, cấu trúc mã nguồn, tọa độ map, quy ước làm việc và các bước tiếp theo để **bất kỳ phiên chat mới nào** có thể tiếp quản ngay lập tức mà **không mất thông tin hay ảo giác**.
 >
-> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **P0.1 Bật lửa 3D CC0 `[G]`** + **P0.2 Stamina ẩn không HUD**, chuẩn bị P0.3 Bộ sưu tập Kết cục)
+> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **P0.1 Bật lửa gas `66%` + Luật Dương Khí `2/1` + Ma Dắt Đường `7/7` + 12 đèn đường + Sửa cổng bay + Đồng hồ `5x`** & **P0.2 Stamina ẩn**)
 
 ---
 
@@ -16,8 +16,8 @@
 | **GitHub Repo** | https://github.com/thanhdattt2006/over9 (nhánh `main`) |
 | **Live Production URL** | **https://over9.tdat.dev/** (GitHub Pages qua `.github/workflows/deploy-pages.yml`) |
 | **Stack** | Three.js `^0.172.0` · TypeScript `^5.7.3` (`strict`) · Vite `^6.1.0` · Native Web Audio API (HRTF + Convolver Reverb) |
-| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`249 kB`, `three` ~`529 kB`), **`cpu 1.7–3.7ms`**, **`41–71 DRAW`**, **`52.6k–75.1k tris`** (`< 80k` budget), **`0` console/WebGL/404 errors** |
-| **Trạng thái Git gần nhất** | `4229a2e` → `c269ce9` (GH Pages) → `149e613` (handoff/mobile docs + auto-commit rule) → `928cd5e` (P0.1 backup lighter) → commit P0.2 hidden stamina trên nhánh `main` (chưa push). |
+| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`256 kB`, `three` ~`529 kB`), **`41–79 DRAW`**, **`46.3k–75.3k tris`** (`< 80k` toàn map nhờ culling nội thất Nhà Ngoại), **`0` console/WebGL/404 errors** |
+| **Trạng thái Git gần nhất** | `4229a2e` → `c269ce9` → `149e613` → `928cd5e` (P0.1 lighter) → `2a3a33c` (P0.2 stamina) → commit P0.1b (gas `66%`, `7/7` Ma Dắt Đường, sửa cổng bay, 12 đèn đường, đồng hồ `5x`) trên nhánh `main` (chưa push). |
 
 ---
 
@@ -36,9 +36,10 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
 | **6. Tiệm Tạp Hóa Cô Ba & Cuộc Gọi Giả** | `-474 .. -565` | Đèn domino #6 (`-486`), **Tiệm Tạp Hóa Cô Ba** bên trái (`-510`, mái & bảng hiệu đã chỉnh sạch + cột chống), **Cuộc gọi Zalo giả từ "Ngoại"** (`-524`). |
 | **7. Xóm 6 Căn Nhà** | `-565 .. -685` | 3 nhà hàng xóm (có nhà ánh TV xanh), **Đèn đường #7** (`-586`, có ma hù tâm lý), **Nhà Giả #1** (`-600`, đèn trắng mở cổng + Ngoại giả không bóng), **Nhà Giả #2** (`-638`), và **Nhà Ngoại Thật (`z = -674`)** bên phải: cổng sắt đóng kín, đèn vàng ấm, **Bàn Thiên** trước sân, bước qua cổng → gõ cửa 3 nhịp chậm → mở cửa đôi bước vào phòng khách ấm cúng (bàn thờ CC0, bình đồng, bàn trà) → **Ending 1/6 (`VỀ TỚI NHÀ`)**. |
 
-**Danh sách 9 cột đèn đường (`polePositionsZ`):**
-`[-18 (#0), -102 (#1★), -168 (#2★), -268 (#3), -334 (#4), -398 (#5★), -486 (#6), -586 (#7★), -654 (#8)]`
-- `★` = 4 cột có ma đứng dưới đèn: sáng vàng đều từ xa → tới gần `< 10.5m` chớp 4 nhịp lộ ma (`2.65s`, **không trừ dương khí**) → ma biến mất & đèn sáng lại bình thường.
+**Danh sách 12 cột đèn đường (`polePositionsZ`):**
+`[-18, -62 (an toàn), -102★, -168★, -206 (an toàn), -268, -334, -398★, -486, -536 (an toàn), -586★, -654]`
+- `★` = 4 cột có ma đứng dưới đèn (đánh dấu theo tọa độ `z`, không lệch index): sáng vàng đều từ xa → tới gần `< 10.5m` chớp 4 nhịp lộ ma (`2.65s`, **không trừ dương khí**) → ma biến mất & đèn sáng lại bình thường.
+- Tầm chiếu đèn đường tăng `+15%` (`22m`), đèn điện thoại `+13%` (`43m`), bật lửa `+12%` (`9.4m`). Cổng Nhà Giả #1 (`-600`), Nhà Giả #2 (`-638`) và Nhà Ngoại Thật (`-674`) đều gắn bản lề `Group` chuẩn vào cột nam (`x = 2.9, z = houseZ + 2.25`).
 
 ---
 
@@ -51,16 +52,17 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
   3. `jumpscare_banana_ghost.jpg` → Kéo nghiêng lôi vào bụi chuối.
   4. `jumpscare_nonla.jpg` → Đè sấp dưới bóng nón lá cao lêu nghêu.
   5. `jumpscare_face_vhs.jpg` → Choáng váng ngã giữa sương mù Ma Giấu.
-- **6 Kết Cục (`src/game/types.ts`):** `true_home` (1/6), `fake_home` (2/6), `lost_loop` (3/6), `answered_call` (4/6), `ma_da_canal` (5/6), `banana_grove` (6/6).
+- **7 Kết Cục (`src/game/types.ts`):** `true_home` (1/7), `fake_home` (2/7), `lost_loop` (3/7), `answered_call` (4/7), `ma_da_canal` (5/7), `banana_grove` (6/7), `darkness_lost` (7/7 — **MA DẮT ĐƯỜNG** khi ở tối thui `>= 6.0s` ngoài vùng đèn đường/Quán/Chó Tru/sân Nhà Ngoại).
+- **Đồng hồ tốc độ `5x` (`CLOCK_TIME_SCALE = 5`):** `5 giây` trong game = `1 giây` thực (trôi mượt `+1s` mỗi `0.2s` thực), đồng bộ HUD, điện thoại 3D, `doom_sequence` và epilogue Ending `1/7`.
 - **41 File Audio CC0 Thật (`public/assets/audio/cc0/manifest.json`):** Dế/ếch đêm, bước chân 4 bề mặt (`dirt`, `mud`, `wood`, `tile`), khóc/rên/cười ma, nước bắn/sặc nước Ma Da, chó sủa/sói tru, sấm xa, thở giật mình (`triggerPlayerStartle`) & thở dốc cận ma (`updateUncleanProximity`), bật nắp/đánh đá/bùng lửa/cháy êm bật lửa (`lighter_flick`, `lighter_ignite`, `lighter_burn`), cộng hưởng `ConvolverNode` reverb đêm.
 - **11 Model 3D CC0 Poly Haven (`public/assets/models/manifest.json`):** `vintage_oil_lamp`, `plastic_monobloc_chair_01`, `wooden_bowl_01`, `pot_enamel_01`, `fern_02`, `WoodenTable_01`, `Television_01`, `chinese_tea_table`, `chinese_console_table`, `brass_vase_03`, `vintage_lighter` (3.4k tris, 4 node cơ khí tách rời: nắp bản lề + bánh xe đá lửa).
 - **7 Texture Bề Mặt CC0 (`public/assets/cc0/`):** bê tông đường, bùn đất, vỏ cây, tôn sóng, tường vữa cũ, ngói đất nung, ván gỗ mục.
 - **Zalo, Pin Điện Thoại (v8) & Bật Lửa Dự Phòng (v9 P0.1):**
   - 1 khung chat `Zalo · Ngoại` duy nhất, Ngoại thật nhắn không dấu, bỏ `4G` trên từng tin nhắn (chỉ giữ giờ; `4G` / `✕ Không có dịch vụ` chỉ nằm ở thanh trạng thái trên cùng).
-  - Pin khởi điểm `25%` (`0.068%/s` khi bật đèn điện thoại, `0.008%/s` khi tắt) → `<= 20%` vàng, `<= 5%` đỏ, `0%` tự tắt đèn & chặn `F`/`TAB`, nhắc bấm `[G]` bật bật lửa dự phòng.
-  - **Bật lửa dự phòng (`[G]`, `src/render/lighterRig.ts`):** Model 3D thật `vintage_lighter` (có slot override `custom/models/gas_lighter.glb`), tái sử dụng `phoneSpillLight` (`0` thêm `PointLight`), luân phiên với `[F]` giúp tiết kiệm pin; ngọn lửa shader texture lửa thật tự nghiêng về hướng ma gần nhất & chuyển **xanh lạnh** khi gần Nhà Giả / Ma Da / Ma Bụi Chuối (giữ cam ấm ở Nhà Ngoại Thật, bị gió lạnh Chó Tru / Ma Da thổi tắt tạm thời, giữ Stealth không báo trước trong False Relief).
+  - Pin khởi điểm `25%` (`0.095%/s` khi bật đèn điện thoại ~`4p23s`, `0.008%/s` khi tắt) → `<= 20%` vàng, `<= 5%` đỏ, `0%` tự tắt đèn & chặn `F`/`TAB`, nhắc bấm `[G]` bật bật lửa dự phòng.
+  - **Bật lửa dự phòng (`[G]`, `src/render/lighterRig.ts`):** Model 3D thật `vintage_lighter` (có slot override `custom/models/gas_lighter.glb`), **gas khởi điểm `66%`** (`0.55%/s` ~`2p00s` đốt, `0.4%`/lần đánh), chớp tắt yếu dần dưới `18%` / dồn dập dưới `7%` → tắt hẳn ở `0%` (bấm `[G]` chỉ xẹt tia lửa & nhắc dùng `[F]`). **Luật Dương Khí:** `= 2` → 50% đánh xịt + chỉ cháy ngắn `3.5–4.5s` rồi phụt tắt; `= 1` → tắt hẳn không bật lại được nữa. Tái sử dụng `phoneSpillLight` (`0` thêm `PointLight`), luân phiên `[F]`/`[G]` + tắt đèn dưới 12 cột đèn đường để về nhà an toàn; ngọn lửa nghiêng hướng ma & đổi xanh lạnh gần Nhà Giả / Ma Da / Ma Bụi Chuối.
   - **Thể lực chạy ẩn (`src/game/stamina.ts`, v9 P0.2):** Chạy nước rút tối đa ~`8.0s` (`12.5/s`), trễ hồi `0.95s`, đứng nghỉ hồi `22/s` / đi bộ hồi `13.5/s` / lội bùn hồi `10/s`, khóa chống spam `Shift` đến khi hồi `>= 28%`; truyền đạt 100% phi giao diện (0 thanh HUD) qua thở mệt CC0 `breathing_tired.wav`, FOV giãn `72° → 75.5°`, nhấp nhô lồng ngực & viền mắt mỏi nhẹ.
-  - Hỗ trợ URL query test nhanh khi QA: `?bat=18`, `?bat=4`, `?bat=0`, `?lighter=1`, `?stamina=0`, `?z=-592`, `?z=-668` (mặc định không có query là `z=3.0, bat=25, stamina=100`).
+  - Hỗ trợ URL query test nhanh khi QA: `?bat=`, `?gas=`, `?flames=`, `?lighter=1`, `?stamina=`, `?z=` (mặc định: `z=3.0, bat=25, gas=66, flames=3, stamina=100`).
 
 ---
 

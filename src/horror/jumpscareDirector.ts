@@ -77,6 +77,8 @@ export class DelayedJumpscareDirector {
         return 'ma_da_canal';
       case 'banana_ghost':
         return 'banana_grove';
+      case 'total_darkness':
+        return 'darkness_lost';
       case 'answered_call':
       case 'turned_back':
       case 'knock_bait':
@@ -96,6 +98,7 @@ export class DelayedJumpscareDirector {
       case 'answered_call':
       case 'knock_bait':
         return 'nonla';
+      case 'total_darkness':
       case 'zero_flames':
       default:
         return 'ma_giau';
@@ -135,6 +138,16 @@ export class DelayedJumpscareDirector {
     this.beat3HoldDuration = 0.65 + Math.random() * 0.75;
 
     // BEAT 1: Sudden natural calm — scary cues vanish, normal rural night returns ("Whew, I'm fine!")
+    // For total_darkness (Ma Dắt Đường), player already wandered 6s in pitch blackness — jump straight to Beat 3 hush!
+    if (reason === 'total_darkness') {
+      this.stage = 'beat3_micro_hush';
+      this.beat3HoldDuration = 0.75;
+      audio.setNatureSilence(true);
+      audio.setSubBassPressure(0.22);
+      hud.setPrompt('');
+      return;
+    }
+
     audio.silenceAllHorror();
     audio.setSubBassPressure(0);
     audio.setNatureSilence(false);

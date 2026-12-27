@@ -7,7 +7,8 @@ export type DoomReason =
   | 'zero_flames'
   | 'knock_bait'
   | 'ma_da_drag'
-  | 'banana_ghost';
+  | 'banana_ghost'
+  | 'total_darkness';
 
 export type JumpscareArchetype = 'ma_da' | 'fake_grandma' | 'banana_ghost' | 'nonla' | 'ma_giau';
 
@@ -17,7 +18,19 @@ export type EndingType =
   | 'lost_loop'
   | 'answered_call'
   | 'ma_da_canal'
-  | 'banana_grove';
+  | 'banana_grove'
+  | 'darkness_lost';
+
+/** Horror display clock runs 5x faster than real time (5 in-game seconds = 1 real second). */
+export const CLOCK_TIME_SCALE = 5;
+
+export function formatHorrorClock(elapsedRealSec: number): { full: string; short: string } {
+  const totalSec = 21 * 3600 + 7 * 60 + Math.floor(Math.max(0, elapsedRealSec) * CLOCK_TIME_SCALE);
+  const hh = String(Math.floor(totalSec / 3600) % 24).padStart(2, '0');
+  const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+  const ss = String(totalSec % 60).padStart(2, '0');
+  return { full: `${hh}:${mm}:${ss}`, short: `${hh}:${mm}` };
+}
 
 export interface PhoneMessage {
   id: string;
@@ -112,15 +125,15 @@ export interface EndingInfo {
 export const ENDINGS: Record<EndingType, EndingInfo> = {
   true_home: {
     type: 'true_home',
-    code: 'KẾT CỤC 1/6',
+    code: 'KẾT CỤC 1/7',
     title: 'VỀ TỚI NHÀ',
     subtitle: 'Then cửa vừa gài xuống. Ngoài cổng sắt im bặt.',
     epilogue:
-      'Mùi nhang bàn thiên thoảng ngoài sân, bóng đèn vàng hắt qua khe cửa gỗ. Tiếng ễnh ương ngoài đồng lại kêu đều như chưa từng có chuyện gì. Điện thoại nhảy sang 21:22.',
+      'Mùi nhang bàn thiên thoảng ngoài sân, bóng đèn vàng hắt qua khe cửa gỗ. Tiếng ễnh ương ngoài đồng lại kêu đều như chưa từng có chuyện gì. Điện thoại nhảy sang {clock}.',
   },
   fake_home: {
     type: 'fake_home',
-    code: 'KẾT CỤC 2/6',
+    code: 'KẾT CỤC 2/7',
     title: 'KHÔNG PHẢI NHÀ NGOẠI',
     subtitle: 'Đèn tuýp tắt phụt. Cổng sau lưng đóng sầm.',
     epilogue:
@@ -128,7 +141,7 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
   },
   lost_loop: {
     type: 'lost_loop',
-    code: 'KẾT CỤC 3/6',
+    code: 'KẾT CỤC 3/7',
     title: '21:09',
     subtitle: 'Cánh đồng lúa không còn điểm cuối.',
     epilogue:
@@ -136,7 +149,7 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
   },
   answered_call: {
     type: 'answered_call',
-    code: 'KẾT CỤC 4/6',
+    code: 'KẾT CỤC 4/7',
     title: 'NÓ BIẾT TÊN CON RỒI',
     subtitle: 'Chỉ cần một cái quay đầu. Hoặc một tiếng thưa.',
     epilogue:
@@ -144,7 +157,7 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
   },
   ma_da_canal: {
     type: 'ma_da_canal',
-    code: 'KẾT CỤC 5/6',
+    code: 'KẾT CỤC 5/7',
     title: 'DƯỚI ĐÁY KÊNH 4',
     subtitle: 'Bàn tay lạnh ngắt siết chặt cổ chân kéo chìm xuống đáy nước đục.',
     epilogue:
@@ -152,10 +165,18 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
   },
   banana_grove: {
     type: 'banana_grove',
-    code: 'KẾT CỤC 6/6',
+    code: 'KẾT CỤC 6/7',
     title: 'SAU BỤI CHUỐI HỘT',
     subtitle: 'Lá chuối rách khép lại sau lưng. Tiếng khóc tắt lịm.',
     epilogue:
       'Sáng hôm sau người đi cắt lá chuối chỉ thấy đôi dép nằm sát gốc chuối hột ven bờ đê phủ đầy sương. Tối đến, lại có tiếng khóc thút thít từ bụi chuối ấy vọng ra.',
+  },
+  darkness_lost: {
+    type: 'darkness_lost',
+    code: 'KẾT CỤC 7/7',
+    title: 'MA DẮT ĐƯỜNG',
+    subtitle: 'Không còn một tia sáng nào. Chỉ có đốm đèn mờ dẫn thẳng xuống ruộng sâu.',
+    epilogue:
+      'Sáng hôm sau dân ấp đi thăm đồng tìm thấy chiếc bật lửa đồng cạn gas nằm cạnh dấu chân bước thẳng từ bờ đê xuống giữa đầm lúa ngập nước. Người già trong xóm lắc đầu: đi đêm tối thui không đèn, bị khuất mặt dắt đi mất rồi.',
   },
 };

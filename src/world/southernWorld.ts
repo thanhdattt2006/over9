@@ -109,6 +109,9 @@ export interface SouthernWorld {
   isInMudMargin: (x: number, z: number) => boolean;
   isOnTiledFloor: (x: number, z: number) => boolean;
   isOnWoodenBridge: (x: number, z: number) => boolean;
+  isInLitEnvironment: (x: number, z: number) => boolean;
+  getLampIndexByZ: (z: number) => number;
+  setDarknessLure: (active: boolean, x?: number, z?: number) => void;
   setLampState: (index: number, state: LampState, withGhostFlash?: boolean) => void;
   triggerLampGhostBurst: (index: number) => void;
   resetAllLamps: () => void;
@@ -899,10 +902,13 @@ transformed.z += breeze * 0.45 * swayMask;`
   const poleMat = createPS1Material({ color: 0x5c605c });
   const crossMat = createPS1Material({ color: 0x3b3834 });
   const insulMat = createPS1Material({ color: 0x868c8e });
-  // 9 lamps neatly spaced across the ~700m dark route
-  const polePositionsZ = [-18, -102, -168, -268, -334, -398, -486, -586, -654];
+  // 12 lamps spaced cleanly across the ~700m dark route (+3 safe oasis lamps at -62, -206, -536 to reward light conservation!)
+  const polePositionsZ = [-18, -62, -102, -168, -206, -268, -334, -398, -486, -536, -586, -654];
+  const hauntedPoleZs = new Set([-102, -168, -398, -586]);
+  const poleIndexByZ = new Map<number, number>();
 
   polePositionsZ.forEach((pz, idx) => {
+    poleIndexByZ.set(pz, idx);
     const px = -2.35;
     const poleGroup = new THREE.Group();
     poleGroup.position.set(px, 0, pz);
@@ -926,7 +932,7 @@ transformed.z += breeze * 0.45 * swayMask;`
     );
     bulb.position.set(1.2, 4.94, 0);
 
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), haloMat.clone());
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), haloMat.clone());
     halo.position.set(1.2, 4.94, 0);
 
     const moths = new THREE.Group();
@@ -946,21 +952,22 @@ transformed.z += breeze * 0.45 * swayMask;`
       id: `pole_${pz}`,
       pos: lightPos,
       color: 0xffa63e,
-      baseIntensity: 44,
-      distance: 19,
-      decay: 1.55,
+      baseIntensity: 50,
+      distance: 22,
+      decay: 1.44,
       flickerPhase: idx * 1.9,
       flickerMode: 'steady',
       active: true,
     });
     addBlobShadow(px, pz, 0.45, 0.45, -0.05);
 
-    // Pre-build dedicated tall gaunt shadow ghost under haunted poles #1 (-102), #2 (-168), #5 (-398), #7 (-586)
+    // Pre-build dedicated ghost under the 4 haunted poles (-102, -168, -398, -586) by exact Z coordinate!
     let ghostUnderPole: EntityRig | null = null;
     const ghostBaseX = -1.25;
-    if (idx === 1 || idx === 2 || idx === 5 || idx === 7) {
-      ghostUnderPole = createApparitionRig(assets, textures, idx === 5 ? 'banana' : 'tall_shadow', {
-        height: idx === 5 ? 1.72 : 2.02,
+    if (hauntedPoleZs.has(pz)) {
+      const isBananaPole = pz === -398;
+      ghostUnderPole = createApparitionRig(assets, textures, isBananaPole ? 'banana' : 'tall_shadow', {
+        height: isBananaPole ? 1.72 : 2.02,
       });
       ghostUnderPole.group.position.set(ghostBaseX, 0, pz - 0.55);
       ghostUnderPole.group.visible = false;
@@ -1690,10 +1697,15 @@ transformed.x += (slowSway + ghostShake) * topMask;`
 
   addSolidFencePanel('f1_fence_n', 2.9, f1Z - 4.7, 4.8, plasterFakeMat);
   addSolidFencePanel('f1_fence_s', 2.9, f1Z + 4.7, 4.8, plasterFakeMat);
-  const fakeOpenLeaf1 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.95), ironGateMat);
-  fakeOpenLeaf1.position.set(4.6, 1.0, f1Z + 2.2);
-  fakeOpenLeaf1.rotation.y = 0.14;
-  root.add(fakeOpenLeaf1);
+  // Hinge Fake House #1 open gate leaf squarely onto the south fence pillar (2.9, f1Z + 2.25) swinging inward (+X)
+  const fakeGate1Pivot = new THREE.Group();
+  fakeGate1Pivot.position.set(2.9, 0.02, f1Z + 2.25);
+  const fakeOpenLeaf1 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.98), ironGateMat);
+  fakeOpenLeaf1.rotation.y = Math.PI / 2;
+  fakeOpenLeaf1.position.set(0, 1.0, -2.2);
+  fakeGate1Pivot.add(fakeOpenLeaf1);
+  fakeGate1Pivot.rotation.y = -Math.PI * 0.44;
+  root.add(fakeGate1Pivot);
 
   const fakeHouse1Light = addVirtualLight({
     id: 'fake_house_1_porch',
@@ -1738,10 +1750,15 @@ transformed.x += (slowSway + ghostShake) * topMask;`
 
   addSolidFencePanel('f2_fence_n', 2.9, f2Z - 4.7, 4.8, plasterMat);
   addSolidFencePanel('f2_fence_s', 2.9, f2Z + 4.7, 4.8, plasterMat);
-  const fakeCrackedGate2 = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.95), ironGateMat);
-  fakeCrackedGate2.position.set(3.55, 1.0, f2Z - 0.15);
-  fakeCrackedGate2.rotation.y = Math.PI / 2 - 0.36;
-  root.add(fakeCrackedGate2);
+  // Hinge Fake House #2 cracked-ajar gate leaf firmly onto the south fence pillar (ZERO floating gap!)
+  const fakeGate2Pivot = new THREE.Group();
+  fakeGate2Pivot.position.set(2.9, 0.02, f2Z + 2.25);
+  const fakeCrackedGate2 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.98), ironGateMat);
+  fakeCrackedGate2.rotation.y = Math.PI / 2;
+  fakeCrackedGate2.position.set(0, 1.0, -2.2);
+  fakeGate2Pivot.add(fakeCrackedGate2);
+  fakeGate2Pivot.rotation.y = -0.4;
+  root.add(fakeGate2Pivot);
 
   const fakeHouse2Light = addVirtualLight({
     id: 'fake_house_2_porch',
@@ -1810,15 +1827,17 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   root.add(altarWindowMesh);
 
   // Real carved CC0 Poly Haven Ancestral Altar (`chinese_console_table`) + Brass Vase + Tea Table!
+  // Grouped into `trueInteriorGroup` so 18.7k interior tris stay culled behind closed walls until approaching True House!
+  const trueInteriorGroup = new THREE.Group();
   const realAltar = assets.cloneNormalized('chinese_console_table', 1.15);
   if (realAltar) {
     realAltar.position.set(12.25, 0.24, tZ);
     realAltar.rotation.y = -Math.PI / 2;
-    root.add(realAltar);
+    trueInteriorGroup.add(realAltar);
   } else {
     const interiorAltarTable = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.35, 2.3), doorWoodMat);
     interiorAltarTable.position.set(12.3, 0.9, tZ);
-    root.add(interiorAltarTable);
+    trueInteriorGroup.add(interiorAltarTable);
   }
   const altarBowl = new THREE.Mesh(
     new THREE.CylinderGeometry(0.14, 0.11, 0.16, 8),
@@ -1830,23 +1849,25 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     createPS1Material({ color: 0xff451a, unlit: true })
   );
   altarEmber.position.set(12.15, 1.72, tZ);
-  root.add(altarBowl, altarEmber);
+  trueInteriorGroup.add(altarBowl, altarEmber);
 
   const altarVase = assets.cloneNormalized('brass_vase_03', 0.36);
   if (altarVase) {
     altarVase.position.set(12.15, 1.4, tZ - 0.52);
-    root.add(altarVase);
+    trueInteriorGroup.add(altarVase);
   }
 
   const realTeaTable = assets.cloneNormalized('chinese_tea_table', 0.68);
   if (realTeaTable) {
     realTeaTable.position.set(10.8, 0.24, tZ - 2.2);
-    root.add(realTeaTable);
+    trueInteriorGroup.add(realTeaTable);
   } else {
     const teaTable = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 1.4), woodMat);
     teaTable.position.set(10.8, 0.6, tZ - 2.2);
-    root.add(teaTable);
+    trueInteriorGroup.add(teaTable);
   }
+  trueInteriorGroup.visible = false;
+  root.add(trueInteriorGroup);
 
   addVirtualLight({
     id: 'true_house_interior_warm',
@@ -1922,7 +1943,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   addSolidFencePanel('true_fence_s', 2.9, tZ + 4.7, 4.8, plasterWarmMat);
 
   const trueHouseGatePivot = new THREE.Group();
-  trueHouseGatePivot.position.set(2.9, 0.02, tZ + 2.2);
+  trueHouseGatePivot.position.set(2.9, 0.02, tZ + 2.25);
   const trueGateLeaf = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.98), ironGateMat);
   trueGateLeaf.rotation.y = Math.PI / 2;
   trueGateLeaf.position.set(0, 1.0, -2.2);
@@ -1991,6 +2012,28 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   const epilogueSilhouette = createApparitionRig(assets, textures, 'nonla', { height: 1.84 });
   epilogueSilhouette.group.visible = false;
   root.add(epilogueSilhouette.group);
+
+  // Eerie beckoning lantern / will-o'-the-wisp lure for Total Darkness ("Ma Dắt Đường", Ending 7/7!)
+  const darknessLureGroup = new THREE.Group();
+  const lureCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 6, 5),
+    createPS1Material({ color: 0xffb84d, unlit: true })
+  );
+  const lureHalo = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), haloMat.clone());
+  darknessLureGroup.add(lureCore, lureHalo);
+  darknessLureGroup.visible = false;
+  root.add(darknessLureGroup);
+  const darknessLureLight = addVirtualLight({
+    id: 'darkness_lure',
+    pos: new THREE.Vector3(0, 1.25, -40),
+    color: 0xff9f38,
+    baseIntensity: 18,
+    distance: 14,
+    decay: 1.4,
+    flickerPhase: 1.7,
+    flickerMode: 'soft_flame',
+    active: false,
+  });
 
   const shrinePositions = [
     new THREE.Vector3(mamCungPos.x, 0.5, mamCungPos.z),
@@ -2088,6 +2131,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   const resetDynamicProps = (): void => {
     setMoonVisibility(0);
     setMaDaSurge(-1, -228, 0, false);
+    setDarknessLure(false);
     bananaRustlePos.set(999, 0, 999);
     for (const bg of bananaGhosts) bg.group.visible = false;
     for (const fc of fallingCoconuts) {
@@ -2121,6 +2165,32 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   const isOnWoodenBridge = (x: number, z: number): boolean =>
     x >= bridgeZone.minX && x <= bridgeZone.maxX && z >= bridgeZone.minZ && z <= bridgeZone.maxZ;
 
+  /**
+   * Returns true whenever the player stands inside a genuinely lit rural oasis
+   * (Café, lit streetlamp pool < 14.5m, or warm house porch < 11m), allowing safe battery/gas saving!
+   */
+  const isInLitEnvironment = (x: number, z: number): boolean => {
+    if (z > -12 || z < -662) return true;
+    for (let i = 0; i < streetlamps.length; i++) {
+      const sl = streetlamps[i];
+      if (sl.state === 'steady' && Math.abs(z - sl.z) < 14.5) return true;
+    }
+    if (fakeHouse1Light.active && Math.hypot(x - 7.5, z - f1Z) < 11.5) return true;
+    if (fakeHouse2Light.active && Math.hypot(x - 7.5, z - f2Z) < 11.5) return true;
+    return false;
+  };
+
+  const getLampIndexByZ = (z: number): number => poleIndexByZ.get(z) ?? -1;
+
+  const setDarknessLure = (active: boolean, lx = 0, lz = 0): void => {
+    darknessLureGroup.visible = active;
+    darknessLureLight.active = active;
+    if (active) {
+      darknessLureGroup.position.set(lx, 1.25, lz);
+      darknessLureLight.pos.set(lx, 1.25, lz);
+    }
+  };
+
   const corruptMilestoneSign = (corrupted: boolean): void => {
     const mat = milestoneSignMesh.material as THREE.MeshLambertMaterial;
     mat.map = corrupted ? cursedMilestoneTex : normalMilestoneTex;
@@ -2128,7 +2198,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   };
 
   const openTrueGate = (): void => {
-    trueHouseGatePivot.rotation.y = Math.PI * 0.46;
+    trueHouseGatePivot.rotation.y = -Math.PI * 0.46;
     trueGateCollider.solid = false;
   };
 
@@ -2169,6 +2239,9 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     lightningFlash = 0
   ) => {
     riceWindUniforms.uTime.value = time;
+
+    // Cull closed True House interior props until approaching Grandma's gate (saves ~18.7k tris along hamlet!)
+    trueInteriorGroup.visible = cameraPos.z < tZ + 16;
 
     // Keep cloudy night sky dome centered around camera & animate drifting clouds + heat lightning!
     skyDome.mesh.position.copy(cameraPos);
@@ -2225,9 +2298,14 @@ transformed.x += (slowSway + ghostShake) * topMask;`
       w.vLight.baseIntensity = 4.4 + Math.sin(time * 3.1 + w.phase) * 1.3;
     }
 
-    // Billboard café string bulb halos smoothly toward camera
+    // Billboard café string bulb halos & darkness lure smoothly toward camera
     for (let i = 0; i < cafeBulbHalos.length; i++) {
       cafeBulbHalos[i].lookAt(cameraPos);
+    }
+    if (darknessLureGroup.visible) {
+      lureHalo.lookAt(cameraPos);
+      darknessLureGroup.position.y = 1.2 + Math.sin(time * 2.4) * 0.14;
+      darknessLureLight.pos.copy(darknessLureGroup.position);
     }
 
     // Animate streetlamp moths, halos, and timed close-range haunted apparition bursts -> auto-restore steady!
@@ -2390,6 +2468,9 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     isInMudMargin,
     isOnTiledFloor,
     isOnWoodenBridge,
+    isInLitEnvironment,
+    getLampIndexByZ,
+    setDarknessLure,
     setLampState,
     triggerLampGhostBurst,
     resetAllLamps,

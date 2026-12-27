@@ -25,13 +25,13 @@ Bản đồ phát triển dài hạn của **HƠN CHÍN GIỜ** (Game kinh dị 
 ---
 
 ## Kiến Trúc Cốt Lõi Hiện Tại (Không Phá Vỡ)
-- `src/main.ts` — Vòng lặp zero-GC, Pointer Lock, input, inertia movement, hệ thống pin `25%→0%`, thể lực ẩn (`stamina.ts`), query test (`?bat=`, `?lighter=`, `?stamina=`, `?z=`), kết nối directors & `#fps-monitor`.
+- `src/main.ts` — Vòng lặp zero-GC, Pointer Lock, input, inertia movement, hệ thống pin `25%→0%` (`0.095%/s`), bật lửa gas `66%→0%`, thể lực ẩn (`stamina.ts`), đồng hồ `5x`, query test (`?bat=`, `?gas=`, `?flames=`, `?lighter=`, `?stamina=`, `?z=`), kết nối directors & `#fps-monitor`.
 - `src/render/vhsPass.ts` — True low-res `WebGLRenderTarget`, Bayer dithering, `uChroma <= 0.0025`, `uChill`, `uSubmergeTint`, `uEyelidBlackout`.
 - `src/render/skyDome.ts` — Vòm trời đêm 1 draw call có 2 lớp mây trôi FBM, sao mờ, trăng xuyên mây & chiếu sáng khi chớp trời.
 - `src/render/waterMaterial.ts` — Shader mặt nước kênh phù sa đen kịt gợn sóng phản chiếu ánh đèn & trăng.
 - `src/render/phoneRig.ts` — Điện thoại 3D cầm tay phải đồng bộ live đồng hồ, sóng, pin đổi màu (trắng/vàng/đỏ/tắt ở `0%`), thông báo Zalo & cuộc gọi đến.
-- `src/render/lighterRig.ts` — Bật lửa 3D cầm tay trái (`[G]`, model CC0 `vintage_lighter` có nắp bản lề + bánh xe đá lửa rời, shader lửa texture thật nghiêng hướng ma & đổi xanh lạnh, tái sử dụng `phoneSpillLight`).
-- `src/world/southernWorld.ts` — Thế giới **720m (7 biome)** liền mạch, `LightPool` 4 đèn, 12-frond instanced coconut palms, 16-tomb instanced cemetery, Cầu Kênh 4, Quán Cà Phê Út Tư, Tạp Hóa Cô Ba, Xóm 6 nhà & 4 cột đèn hù có phục hồi.
+- `src/render/lighterRig.ts` — Bật lửa 3D cầm tay trái (`[G]`, model CC0 `vintage_lighter`, gas `66%→0%` chớp tắt sắp cạn, luật Dương Khí `2/1`, shader lửa texture thật nghiêng hướng ma & đổi xanh lạnh, tái sử dụng `phoneSpillLight`).
+- `src/world/southernWorld.ts` — Thế giới **720m (7 biome)** liền mạch, `LightPool` 4 đèn, 12 cột đèn đường (+3 ốc đảo an toàn `-62`, `-206`, `-536`), 12-frond instanced coconut palms, 16-tomb instanced cemetery, Cầu Kênh 4, Quán Cà Phê Út Tư, Tạp Hóa Cô Ba, Xóm 6 nhà (bản lề cổng chuẩn cột trụ + culling nội thất Nhà Ngoại), đốm đèn dụ Ma Dắt Đường & 4 cột đèn hù có phục hồi.
 - `src/world/entityMesh.ts` — 5 sprite ma độc bản ngoài map (`baba`, `nonla`, `banana`, `tall_shadow`, `mada_water`) + hook override `.glb`.
 - `src/world/paddyStalker.ts` — Bóng thụt xuống lúa, lội lúa song song, chớp trời lộ bóng người giữa đồng.
 - `src/horror/tricksterDirector.ts` — Luật đi đêm tối giản, 4 cột đèn hù tâm lý không trừ vía, bẫy dừa rơi, 2 bẫy Ma Da cầu kênh, Ma Bụi Chuối, Chó Tru, Cuộc gọi Zalo giả, Ma Giấu & kiểm chứng nhà thật/giả.

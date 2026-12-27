@@ -1,4 +1,4 @@
-import { INITIAL_NGOAI_CHAT, type EndingInfo, type PhoneMessage } from '../game/types';
+import { formatHorrorClock, INITIAL_NGOAI_CHAT, type EndingInfo, type PhoneMessage } from '../game/types';
 
 export class PhoneHUD {
   private readonly vhsClockEl: HTMLElement;
@@ -193,13 +193,14 @@ export class PhoneHUD {
     this.setHudVisible(false);
     this.toastEl.classList.remove('visible');
     this.subtitleEl.classList.remove('visible');
+    const finalClock = formatHorrorClock(stats.elapsedSec).short;
     this.endingCodeEl.textContent = ending.code;
     this.endingTitleEl.textContent = ending.title;
     this.endingSubEl.textContent = ending.subtitle;
-    this.endingEpilogueEl.textContent = ending.epilogue;
+    this.endingEpilogueEl.textContent = ending.epilogue.replace('{clock}', finalClock);
     const mins = Math.floor(stats.elapsedSec / 60);
     const secs = Math.floor(stats.elapsedSec % 60);
-    this.endingStatsEl.textContent = `Dương khí còn: ${stats.yangFlames}/3  ·  Thời gian: ${mins}p ${secs}s`;
+    this.endingStatsEl.textContent = `Dương khí còn: ${stats.yangFlames}/3  ·  Thời gian: ${mins}p ${secs}s  ·  Đồng hồ: ${finalClock}`;
     this.endingOverlayEl.classList.toggle('true-ending', ending.type === 'true_home');
     this.endingOverlayEl.classList.add('visible');
   }

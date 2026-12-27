@@ -15,7 +15,25 @@ export interface LighterLightOutput {
   intensity: number;
   distance: number;
   decay: number;
+  gasPct: number;
+  justLowGasWarning: boolean;
+  justRanOutOfGas: boolean;
+  justSnuffedByYin: boolean;
+  justSnuffedByYangOne: boolean;
 }
+
+export interface LighterStrikeResult {
+  ignited: boolean;
+  misfired: boolean;
+  outOfGas: boolean;
+  blockedByYangOne: boolean;
+}
+
+const DEFAULT_START_GAS = 66.0; // Used old lighter (~2 minutes total burn time at 0.55%/s)
+const GAS_DRAIN_PER_SEC = 0.55;
+const GAS_STRIKE_COST = 0.4;
+const LOW_GAS_THRESHOLD = 18.0;
+const CRIT_GAS_THRESHOLD = 7.0;
 
 /**
  * First-Person 3D Backup Brass Lighter Rig (P0.1 — 100% Real CC0 Assets):
@@ -55,9 +73,12 @@ export class InHandLighterRig {
   private readonly sparkVel = new Float32Array(12 * 3);
   private sparkTimer = 0;
 
-  // Mechanical & flame states
+  // Mechanical, fuel & Yang Flame states
   private raised = false;
   private lit = false;
+  private gasPct = DEFAULT_START_GAS;
+  private lowGasWarned = false;
+  private yinBurnTimer = 0;
   private raiseLerp = 0;
   private lidLerp = 0;
   private flameStrength = 0;
@@ -82,8 +103,13 @@ export class InHandLighterRig {
     active: false,
     colorHex: 0xff9234,
     intensity: 0,
-    distance: 5.4,
-    decay: 1.45,
+    distance: 9.4,
+    decay: 1.38,
+    gasPct: DEFAULT_START_GAS,
+    justLowGasWarning: false,
+    justRanOutOfGas: false,
+    justSnuffedByYin: false,
+    justSnuffedByYangOne: false,
   };
 
   constructor(camera: THREE.Camera, assets: AssetManager) {
@@ -291,9 +317,20 @@ export class InHandLighterRig {
     return this.raised;
   }
 
-  public reset(): void {
+  public get gas(): number {
+    return this.gasPct;
+  }
+
+  public get isOutOfGas(): boolean {
+    return this.gasPct <= 0;
+  }
+
+  public reset(initialGas = DEFAULT_START_GAS): void {
     this.raised = false;
     this.lit = false;
+    this.gasPct = THREE.MathUtils.clamp(initialGas, 0, 100);
+    this.lowGasWarned = this.gasPct <= LOW_GAS_THRESHOLD;
+    this.yinBurnTimer = 0;
     this.raiseLerp = 0;
     this.lidLerp = 0;
     this.flameStrength = 0;
@@ -318,28 +355,52 @@ export class InHandLighterRig {
   }
 
   /**
-   * Attempts to flick open & strike the flint wheel.
-   * Under heavy dread (>= 0.65) or low Yang Flame, allows at most 1 suspenseful misfire spark
-   * so the next press ALWAYS ignites cleanly (never frustrating or soft-locking).
+   * Attempts to flick open & strike the flint wheel:
+   * - Gas <= 0%     : sparks dryly but NEVER ignites (`outOfGas: true`)
+   * - Yang <= 1     : heavy Yin suppresses flame completely (`blockedByYangOne: true`, must rely on phone!)
+   * - Yang === 2    : 50% flint misfire chance (capped at 2 in a row) + short 3.5-4.5s unstable burn window
+   * - Yang === 3    : reliable ignition while gas lasts
    */
-  public strikeIgnite(dread: number, yangFlames: number): { ignited: boolean; misfired: boolean } {
+  public strikeIgnite(_dread: number, yangFlames: number): LighterStrikeResult {
     this.raised = true;
     this.group.visible = true;
     this.flintSpinVel = 34.0;
     this.strikeRecoil = 1.0;
     this.emitSparks();
 
-    const misfireChance =
-      this.consecutiveMisfires === 0 && (dread >= 0.66 || yangFlames <= 1) ? 0.3 : 0.0;
-    if (Math.random() < misfireChance) {
-      this.consecutiveMisfires++;
+    if (this.gasPct <= 0) {
       this.lit = false;
-      return { ignited: false, misfired: true };
+      return { ignited: false, misfired: false, outOfGas: true, blockedByYangOne: false };
+    }
+
+    this.gasPct = Math.max(0, this.gasPct - GAS_STRIKE_COST);
+    if (this.gasPct <= 0) {
+      this.lit = false;
+      return { ignited: false, misfired: false, outOfGas: true, blockedByYangOne: false };
+    }
+
+    if (yangFlames <= 1) {
+      this.lit = false;
+      return { ignited: false, misfired: false, outOfGas: false, blockedByYangOne: true };
+    }
+
+    if (yangFlames === 2) {
+      const misfireChance = this.consecutiveMisfires < 2 ? 0.5 : 0.0;
+      if (Math.random() < misfireChance) {
+        this.consecutiveMisfires++;
+        this.lit = false;
+        return { ignited: false, misfired: true, outOfGas: false, blockedByYangOne: false };
+      }
+      this.consecutiveMisfires = 0;
+      this.lit = true;
+      this.yinBurnTimer = 3.5 + Math.random() * 1.0;
+      return { ignited: true, misfired: false, outOfGas: false, blockedByYangOne: false };
     }
 
     this.consecutiveMisfires = 0;
     this.lit = true;
-    return { ignited: true, misfired: false };
+    this.yinBurnTimer = 0;
+    return { ignited: true, misfired: false, outOfGas: false, blockedByYangOne: false };
   }
 
   /** Closes the brass lid and stows the lighter cleanly. */
@@ -391,6 +452,12 @@ export class InHandLighterRig {
       spiritHint: LighterSpiritHint | null;
     }
   ): LighterLightOutput {
+    this._outLight.justLowGasWarning = false;
+    this._outLight.justRanOutOfGas = false;
+    this._outLight.justSnuffedByYin = false;
+    this._outLight.justSnuffedByYangOne = false;
+    this._outLight.gasPct = this.gasPct;
+
     // Track horizontal camera turn inertia so flame trails behind quick head turns
     let dYaw = params.yaw - this.lastYaw;
     if (dYaw > Math.PI) dYaw -= Math.PI * 2;
@@ -398,6 +465,39 @@ export class InHandLighterRig {
     this.lastYaw = params.yaw;
     const rawYawVel = dt > 0.0005 ? THREE.MathUtils.clamp(dYaw / dt, -5, 5) : 0;
     this.yawVelSmooth = THREE.MathUtils.lerp(this.yawVelSmooth, rawYawVel, Math.min(1, dt * 10));
+
+    // Real finite gas drain + Yang Flame 2/1 supernatural flame suppression while lit!
+    if (this.lit) {
+      if (params.yangFlames <= 1) {
+        this.lit = false;
+        this.yinBurnTimer = 0;
+        this.strikeRecoil = 0.5;
+        this._outLight.justSnuffedByYangOne = true;
+      } else {
+        this.gasPct = Math.max(0, this.gasPct - GAS_DRAIN_PER_SEC * dt);
+        this._outLight.gasPct = this.gasPct;
+        if (!this.lowGasWarned && this.gasPct <= LOW_GAS_THRESHOLD && this.gasPct > 0) {
+          this.lowGasWarned = true;
+          this._outLight.justLowGasWarning = true;
+        }
+        if (this.gasPct <= 0) {
+          this.lit = false;
+          this.yinBurnTimer = 0;
+          this._outLight.justRanOutOfGas = true;
+        } else if (params.yangFlames === 2) {
+          if (this.yinBurnTimer <= 0) {
+            // If Yang Flame just dropped from 3 -> 2 while already burning, cap remaining burn time!
+            this.yinBurnTimer = 3.6;
+          }
+          this.yinBurnTimer -= dt;
+          if (this.yinBurnTimer <= 0) {
+            this.lit = false;
+            this.strikeRecoil = 0.4;
+            this._outLight.justSnuffedByYin = true;
+          }
+        }
+      }
+    }
 
     // Smooth raise/stow transition
     const targetRaise = this.raised ? 1 : 0;
@@ -444,12 +544,32 @@ export class InHandLighterRig {
       if (this.sparkTimer <= 0) this.sparkPoints.visible = false;
     }
 
-    // Flame strength smoothly rises once lid opens past 55%
-    const targetFlame = this.lit && this.lidLerp > 0.55 ? 1 : 0;
+    // Flame strength smoothly rises once lid opens past 55%, with diegetic low-gas sputtering!
+    let lowGasScale = 1.0;
+    let sputterMult = 1.0;
+    if (this.lit) {
+      if (this.gasPct <= CRIT_GAS_THRESHOLD) {
+        // Final ~12s before empty: violent chớp-tắt gas sputter + shrinking flame
+        lowGasScale = 0.42 + (this.gasPct / CRIT_GAS_THRESHOLD) * 0.22;
+        const pulse = Math.sin(time * 24.0) * Math.sin(time * 9.3);
+        sputterMult = pulse > -0.05 ? 0.95 : 0.08;
+      } else if (this.gasPct <= LOW_GAS_THRESHOLD) {
+        // 18%..7%: subtle sputtering blinks warning player gas is getting low!
+        const frac = (this.gasPct - CRIT_GAS_THRESHOLD) / (LOW_GAS_THRESHOLD - CRIT_GAS_THRESHOLD);
+        lowGasScale = 0.64 + frac * 0.3;
+        const dip = Math.sin(time * 14.5) * Math.sin(time * 4.7);
+        sputterMult = dip > 0.58 ? 0.22 : 1.0;
+      }
+      if (params.yangFlames === 2 && this.yinBurnTimer > 0 && this.yinBurnTimer < 1.2) {
+        sputterMult *= Math.sin(time * 29.0) > 0 ? 0.85 : 0.25;
+      }
+    }
+
+    const targetFlame = this.lit && this.lidLerp > 0.55 ? lowGasScale * sputterMult : 0;
     this.flameStrength = THREE.MathUtils.lerp(
       this.flameStrength,
       targetFlame,
-      Math.min(1, dt * (targetFlame > 0 ? 15.0 : 18.0))
+      Math.min(1, dt * (targetFlame > 0 ? 18.0 : 20.0))
     );
 
     // Folklore Ghost Compass: transform nearest unclean worldPos into camera-local XZ lean vector!
@@ -529,10 +649,10 @@ export class InHandLighterRig {
     const totalGlow = Math.max(this.flameStrength * flicker, sparkFlash * 0.65);
     this._outLight.active = totalGlow > 0.02;
     this._outLight.colorHex = this._tmpColor.getHex();
-    // Warm ~4-5.5m rural emergency glow placed forward of the hand (prevents brass clipping & lights path!)
-    this._outLight.intensity = 15.5 * totalGlow;
-    this._outLight.distance = 8.4;
-    this._outLight.decay = 1.38;
+    // +12% balanced rural emergency glow (9.4m reach) clearly dimmer than 43m phone torch!
+    this._outLight.intensity = 16.5 * totalGlow;
+    this._outLight.distance = 9.4;
+    this._outLight.decay = 1.36;
     return this._outLight;
   }
 }

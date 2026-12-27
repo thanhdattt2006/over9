@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { DoomReason } from '../game/types';
+import { formatHorrorClock, type DoomReason } from '../game/types';
 import type { SouthernWorld } from '../world/southernWorld';
 import type { PaddyStalkerSystem } from '../world/paddyStalker';
 import type { VHSSpatialAudioEngine } from '../audio/audioEngine';
@@ -124,6 +124,8 @@ export class TricksterDirector {
   private queuedTrueEnding = false;
   private choTruGustSent = false;
   private maDaGustSent = false;
+  private darknessTimer = 0;
+  private darknessLureWhispered = false;
   private readonly _spiritHint: LighterSpiritHint = {
     active: false,
     worldPos: new THREE.Vector3(),
@@ -132,8 +134,8 @@ export class TricksterDirector {
     gustBlowOut: false,
   };
 
-  public reset(world: SouthernWorld, hud: PhoneHUD): void {
-    this.yangFlames = 3;
+  public reset(world: SouthernWorld, hud: PhoneHUD, initialFlames = 3): void {
+    this.yangFlames = THREE.MathUtils.clamp(Math.round(initialFlames), 1, 3);
     this.rulesBroken = 0;
     this.elapsedSec = 0;
     this.dread = 0.12;
@@ -152,6 +154,8 @@ export class TricksterDirector {
     this.canalStareTimer = 0;
     this.mieuLingerTimer = 0;
     this.ruleViolationCooldown = 0;
+    this.darknessTimer = 0;
+    this.darknessLureWhispered = false;
 
     this.walkBackReminderCooldown = 0;
     this.walkBackReminderIdx = 0;
@@ -257,6 +261,7 @@ export class TricksterDirector {
     cameraPitch: number,
     playerSpeed: number,
     flashlightOn: boolean,
+    hasAnyPersonalLight: boolean,
     phoneOpen: boolean,
     world: SouthernWorld,
     stalker: PaddyStalkerSystem,
@@ -306,17 +311,13 @@ export class TricksterDirector {
     let signalBars = z > -24 ? 3 : z > -550 ? 0 : z > -585 ? 2 : z > -650 ? 0 : 2;
     if (this.maGiauActive || this.fakeRingState === 'ringing') signalBars = 0;
 
-    // Authentic ticking VHS clock (NEVER permanently freezes at 21:09!).
-    // During active Ma Giấu (max 15s), briefly flickers between real ticking time and 21:09:00 so player
-    // immediately recognizes supernatural clock interference rather than a frozen bug!
-    const totalSec = 21 * 3600 + 7 * 60 + Math.floor(this.elapsedSec);
-    const hh = String(Math.floor(totalSec / 3600) % 24).padStart(2, '0');
-    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-    const ss = String(totalSec % 60).padStart(2, '0');
+    // Fast-ticking 5x horror clock (5 in-game seconds = 1 real second, smoothly +1s every 0.2s real time!).
+    // During active Ma Giấu (max 15s), briefly flickers to 21:09:00 then resumes ticking normally.
+    const liveClock = formatHorrorClock(this.elapsedSec);
     const glitchFlicker = this.maGiauActive && Math.sin(this.elapsedSec * 7.5) > 0.25;
     const clockGlitched = this.maGiauActive;
-    const clockText = glitchFlicker ? '21:09:00' : `${hh}:${mm}:${ss}`;
-    const phoneClockText = glitchFlicker ? '21:09' : `${hh}:${mm}`;
+    const clockText = glitchFlicker ? '21:09:00' : liveClock.full;
+    const phoneClockText = glitchFlicker ? '21:09' : liveClock.short;
 
     // === CHẶNG 0: QUÁN CÀ PHÊ MỞ ĐẦU — FREE 360° LOOK + WALK-BACK REMINDER ===
     if (z > 6.1 && this.walkBackReminderCooldown <= 0) {
@@ -366,11 +367,14 @@ export class TricksterDirector {
       hud.showSubtitle('Có thứ gì đang lội trong ruộng lúa...', 3.0, true);
     }
 
-    // Streetlamp #1 (-102): normal warm light from afar -> close-range (< 10.5m) non-lethal ghost flicker scare -> restores normal!
+    // Haunted pole (-102): normal warm light from afar -> close-range (< 10.5m) non-lethal ghost flicker scare -> restores normal!
     if (!this.triggeredLamp1Haunt && z < -91.5 && z > -104) {
       this.triggeredLamp1Haunt = true;
-      world.triggerLampGhostBurst(1);
-      audio.playLampGhostScare(world.streetlamps[1].pos);
+      const idx = world.getLampIndexByZ(-102);
+      if (idx >= 0) {
+        world.triggerLampGhostBurst(idx);
+        audio.playLampGhostScare(world.streetlamps[idx].pos);
+      }
       audio.triggerPlayerStartle(0.88);
       cameraShake = Math.max(cameraShake, 0.45);
       this.trackingTear = Math.max(this.trackingTear, 0.56);
@@ -390,11 +394,14 @@ export class TricksterDirector {
       audio.playSlipperChaseBehind(playerPos, forward);
     }
 
-    // Streetlamp #2 (-168): normal warm light -> close-range (< 10.5m) non-lethal ghost flicker scare -> restores normal!
+    // Haunted pole (-168): normal warm light -> close-range (< 10.5m) non-lethal ghost flicker scare -> restores normal!
     if (!this.triggeredLamp2Haunt && z < -157.5 && z > -170) {
       this.triggeredLamp2Haunt = true;
-      world.triggerLampGhostBurst(2);
-      audio.playLampGhostScare(world.streetlamps[2].pos);
+      const idx = world.getLampIndexByZ(-168);
+      if (idx >= 0) {
+        world.triggerLampGhostBurst(idx);
+        audio.playLampGhostScare(world.streetlamps[idx].pos);
+      }
       audio.triggerPlayerStartle(0.88);
       cameraShake = Math.max(cameraShake, 0.45);
       this.trackingTear = Math.max(this.trackingTear, 0.56);
@@ -562,19 +569,25 @@ export class TricksterDirector {
       hud.showSubtitle('"Con ơi... cho chú hỏi đường ra lộ lớn..." — Không có bóng dưới chân.', 3.8, true);
     }
 
-    // Pole #3 (-268) Domino Blackout behind you as you enter the whitewashed cemetery
+    // Domino Blackout pole (-268) behind you as you enter the whitewashed cemetery
     if (!this.triggeredLamp3Domino && z < -278) {
       this.triggeredLamp3Domino = true;
-      world.setLampState(3, 'blackout', false);
-      audio.playLampPop(world.streetlamps[3].pos, true);
+      const idx = world.getLampIndexByZ(-268);
+      if (idx >= 0) {
+        world.setLampState(idx, 'blackout', false);
+        audio.playLampPop(world.streetlamps[idx].pos, true);
+      }
       this.behindHauntTimer = 5.5;
     }
 
-    // Pole #4 (-334) Domino Blackout right near Miễu Ông Tà (-342)
+    // Domino Blackout pole (-334) right near Miễu Ông Tà (-342)
     if (!this.triggeredLamp4Domino && z < -344) {
       this.triggeredLamp4Domino = true;
-      world.setLampState(4, 'blackout', false);
-      audio.playLampPop(world.streetlamps[4].pos, true);
+      const idx = world.getLampIndexByZ(-334);
+      if (idx >= 0) {
+        world.setLampState(idx, 'blackout', false);
+        audio.playLampPop(world.streetlamps[idx].pos, true);
+      }
     }
 
     const distMieu = Math.hypot(x - (world.mieuCenter.x - 0.8), z - world.mieuCenter.z);
@@ -609,11 +622,14 @@ export class TricksterDirector {
       world.bananaGhosts[0].group.visible = false;
     }
 
-    // Streetlamp #5 (-398): normal warm light -> close-range (< 10.5m) non-lethal banana-ghost flicker scare -> restores normal!
+    // Haunted pole (-398): normal warm light -> close-range (< 10.5m) non-lethal banana-ghost flicker scare -> restores normal!
     if (!this.triggeredLamp5Haunt && z < -387.5 && z > -400) {
       this.triggeredLamp5Haunt = true;
-      world.triggerLampGhostBurst(5);
-      audio.playLampGhostScare(world.streetlamps[5].pos);
+      const idx = world.getLampIndexByZ(-398);
+      if (idx >= 0) {
+        world.triggerLampGhostBurst(idx);
+        audio.playLampGhostScare(world.streetlamps[idx].pos);
+      }
       audio.triggerPlayerStartle(0.9);
       cameraShake = Math.max(cameraShake, 0.48);
       this.trackingTear = Math.max(this.trackingTear, 0.58);
@@ -700,8 +716,11 @@ export class TricksterDirector {
     // === CHẶNG 6: TIỆM TẠP HÓA CÔ BA (-510) & FAKE INCOMING ZALO CALL ===
     if (!this.triggeredLamp6Domino && z < -496) {
       this.triggeredLamp6Domino = true;
-      world.setLampState(6, 'blackout', false);
-      audio.playLampPop(world.streetlamps[6].pos, true);
+      const idx = world.getLampIndexByZ(-486);
+      if (idx >= 0) {
+        world.setLampState(idx, 'blackout', false);
+        audio.playLampPop(world.streetlamps[idx].pos, true);
+      }
       stalker.triggerParallelRustle(1, 6.5);
     }
 
@@ -721,6 +740,44 @@ export class TricksterDirector {
       }
       if (this.fakeRingTimer >= 8.5) {
         this.fakeRingState = 'done';
+      }
+    }
+
+    // === 6s TOTAL DARKNESS ("MA DẮT ĐƯỜNG" — ENDING 7/7) ===
+    // Exempt inside Café, True House yard, lit streetlamp pools (<14.5m), or during Chó Tru blackout!
+    // Staying in pitch darkness >= 6.0s (whether intentionally turning off lights OR running out of battery+gas) leads to Ma Dắt Đường!
+    const inPitchDarkness =
+      !hasAnyPersonalLight &&
+      !world.isInLitEnvironment(x, z) &&
+      this.choTruState !== 'active';
+
+    if (inPitchDarkness) {
+      this.darknessTimer += dt;
+      fogDensity = Math.max(fogDensity, 0.088);
+      if (this.darknessTimer >= 2.0) {
+        const lureX = x >= 0 ? -3.4 : 3.4;
+        world.setDarknessLure(true, lureX, z - 8.8);
+        this.trackingTear = Math.max(this.trackingTear, 0.35 + (this.darknessTimer - 2.0) * 0.12);
+        if (!this.darknessLureWhispered) {
+          this.darknessLureWhispered = true;
+          audio.setNatureSilence(true);
+          audio.playEerieWhisper(playerPos, forward, -1, true);
+          audio.triggerPlayerStartle(0.86);
+          hud.showSubtitle('Tối om không thấy đường... có đốm đèn mờ phía trước đang vẫy...', 3.2, true);
+        }
+      }
+      if (this.darknessTimer >= 6.0) {
+        this.darknessTimer = 0;
+        doomTriggered = 'total_darkness';
+      }
+    } else if (this.darknessTimer > 0 || this.darknessLureWhispered) {
+      this.darknessTimer = Math.max(0, this.darknessTimer - dt * 3.5);
+      if (this.darknessTimer <= 0.1 && this.darknessLureWhispered) {
+        this.darknessLureWhispered = false;
+        world.setDarknessLure(false);
+        if (this.choTruState !== 'active') {
+          audio.setNatureSilence(false);
+        }
       }
     }
 
@@ -798,11 +855,14 @@ export class TricksterDirector {
       });
     }
 
-    // Streetlamp #7 (-586): normal warm light -> close-range (< 10.5m) non-lethal ghost flicker scare -> restores normal!
+    // Haunted pole (-586): normal warm light -> close-range (< 10.5m) non-lethal ghost flicker scare -> restores normal!
     if (!this.triggeredLamp7Haunt && z < -575.5 && z > -588) {
       this.triggeredLamp7Haunt = true;
-      world.triggerLampGhostBurst(7);
-      audio.playLampGhostScare(world.streetlamps[7].pos);
+      const idx = world.getLampIndexByZ(-586);
+      if (idx >= 0) {
+        world.triggerLampGhostBurst(idx);
+        audio.playLampGhostScare(world.streetlamps[idx].pos);
+      }
       audio.triggerPlayerStartle(0.9);
       cameraShake = Math.max(cameraShake, 0.48);
       this.trackingTear = Math.max(this.trackingTear, 0.58);
@@ -837,8 +897,11 @@ export class TricksterDirector {
 
     if (!this.triggeredFakeHouse1Taunt && z < -612) {
       this.triggeredFakeHouse1Taunt = true;
-      world.setLampState(7, 'blackout', false);
-      audio.playLampPop(world.streetlamps[7].pos, true);
+      const idx = world.getLampIndexByZ(-586);
+      if (idx >= 0) {
+        world.setLampState(idx, 'blackout', false);
+        audio.playLampPop(world.streetlamps[idx].pos, true);
+      }
       this.behindHauntTimer = 7.0;
       audio.playSlipperChaseBehind(playerPos, forward);
       audio.playEerieWhisper(playerPos, forward, -1, true);

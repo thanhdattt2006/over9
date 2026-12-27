@@ -27,12 +27,12 @@ description: Mandatory core architecture rules, Southern Vietnamese creative inv
 - **Streetlamp Ghost Cycle (v8 Rule):**
   - Normal rural streetlamps shine **steady warm amber** from afar.
   - Haunted poles (`#1 -102`, `#2 -168`, `#5 -398`, `#7 -586`) stay **steady warm amber** until the player approaches within **`< 10.5m`**, then trigger a **`2.65s` 4-flash ghost scare burst** (`triggerLampGhostBurst` + `playLampGhostScare`) that is **purely psychological (ZERO Yang Flame deduction, ZERO death!)**, after which the ghost vanishes and the lamp **restores cleanly to steady warm amber**.
-- **Stealth Delayed Jumpscares (5 Bespoke Ghosts, 6 Endings):**
+- **Stealth Delayed Jumpscares (5 Bespoke Ghosts, 7 Endings):**
   - **NEVER** telegraph an upcoming jumpscare with a glowing red phone, red clock, or early movement lock during False Relief!
-  - Every fatal mistake routes through `DelayedJumpscareDirector` with stealth normal pacing → bespoke portrait/camera strike → bespoke Human-POV capture.
+  - Every fatal mistake (including `6.0s` continuous pitch darkness outside lit streetlamps/Café/True House/Chó Tru → `KẾT CỤC 7/7 — MA DẮT ĐƯỜNG`) routes through `DelayedJumpscareDirector` with bespoke Human-POV capture.
 - **Dialogue & Folklore Accuracy:**
-  - Keep authentic Southern Vietnamese phrasing (*"Con ơi... cho chú hỏi đường..."*, *"Ngoại"*, *"bàn thiên"*, *"mâm cúng"*, *"Ma Da"*, *"Ma Bụi Chuối"*, *"Ma Giấu"*, *"Chó Tru"*).
-  - Clock ticks continuously from `21:07:00`; *Ma Giấu* interference ONLY triggers on cemetery shortcut trap or `> 38s` idle and lasts max `15s` (never freezes permanently at `21:09`).
+  - Keep authentic Southern Vietnamese phrasing (*"Con ơi... cho chú hỏi đường..."*, *"Ngoại"*, *"bàn thiên"*, *"mâm cúng"*, *"Ma Da"*, *"Ma Bụi Chuối"*, *"Ma Giấu"*, *"Chó Tru"*, *"Ma Dắt Đường"*).
+  - Display clock ticks smoothly at **5x speed (`5 in-game seconds = 1 real second`)** from `21:07:00` via `formatHorrorClock()`; *Ma Giấu* interference ONLY triggers on cemetery shortcut trap or `> 38s` idle and lasts max `15s` (never freezes permanently at `21:09`).
 
 ---
 
