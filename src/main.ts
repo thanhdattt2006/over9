@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createVHSPipeline } from './render/vhsPass';
 import { setPS1DreadWobble } from './render/ps1Material';
 import { InHandPhoneRig } from './render/phoneRig';
+import { InHandLighterRig } from './render/lighterRig';
 import { AssetManager } from './assets/assetManager';
 import { createRuralTextures } from './assets/textures';
 import { buildSouthernWorld, TRUE_HOUSE_Z, type SouthernWorld } from './world/southernWorld';
@@ -80,6 +81,7 @@ hud.onMessagePushed = (msg) => {
 let world: SouthernWorld | null = null;
 let stalker: PaddyStalkerSystem | null = null;
 let strikeRig: StrikeFaceRig | null = null;
+let lighterRig: InHandLighterRig | null = null;
 
 // === GAME & PLAYER STATE ===
 let phase: GamePhase = 'loading';
@@ -96,6 +98,7 @@ const EYE_HEIGHT = 1.65;
 let flashlightOn = true;
 let batteryPct = 25.0;
 let batteryDeadNotified = false;
+let lastDread = 0.12;
 let headBobPhase = 0;
 let stepSoundCooldown = 0;
 let currentPromptAction: (() => void) | null = null;
@@ -254,14 +257,27 @@ function startNewRun(): void {
   batteryPct = Number.isFinite(batParam) && urlParams.has('bat') ? THREE.MathUtils.clamp(batParam, 0, 100) : 25.0;
   flashlightOn = batteryPct > 0;
   batteryDeadNotified = batteryPct <= 0;
+  lastDread = 0.12;
   headBobPhase = 0;
   currentPromptAction = null;
   keys.clear();
+
+  phoneSpillLight.position.set(0.18, -0.1, -0.35);
+  phoneSpillLight.color.setHex(0xaec4db);
+  phoneSpillLight.distance = 12.0;
+  phoneSpillLight.decay = 1.35;
 
   hud.reset();
   trickster.reset(world, hud);
   stalker.reset();
   jumpscareDirector.reset(world, strikeRig);
+  lighterRig?.reset();
+  audio.setLighterBurnLoop(false);
+
+  if (urlParams.get('lighter') === '1' && lighterRig) {
+    flashlightOn = false;
+    lighterRig.strikeIgnite(0, 3);
+  }
 
   phase = 'playing';
   isPaused = false;
@@ -286,7 +302,9 @@ function finishEnding(endingType: EndingType): void {
   phase = 'ending';
   exitPointerLock();
   phoneRig.setVisible(false);
+  lighterRig?.setVisible(false);
   phoneSpillLight.intensity = 0;
+  audio.setLighterBurnLoop(false);
   audio.silenceAllHorror();
   audio.setSubBassPressure(0);
   audio.setNatureSilence(endingType !== 'true_home');
@@ -333,6 +351,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && phase === 'playing' && !hud.phoneOpen) {
     isPaused = true;
     keys.clear();
+    audio.setLighterBurnLoop(false);
     pauseOverlay.classList.add('visible');
   } else if (locked) {
     isPaused = false;
@@ -355,6 +374,42 @@ document.addEventListener('mousemove', (e) => {
 window.addEventListener('blur', () => {
   keys.clear();
 });
+
+function toggleFlashlight(): void {
+  if (batteryPct <= 0) {
+    flashlightOn = false;
+    audio.playFlashlightClick();
+    phoneRig.flashDeadBattery();
+    hud.showSubtitle('Điện thoại hết pin rồi... bấm [G] bật bật lửa.', 2.8, false);
+  } else {
+    flashlightOn = !flashlightOn;
+    audio.playFlashlightClick();
+    if (flashlightOn && lighterRig && lighterRig.isRaised) {
+      lighterRig.stow();
+      audio.playLighterClose();
+      audio.setLighterBurnLoop(false);
+    }
+  }
+}
+
+function toggleLighter(): void {
+  if (!lighterRig) return;
+  if (lighterRig.isLit) {
+    lighterRig.stow();
+    audio.playLighterClose();
+    audio.setLighterBurnLoop(false);
+  } else {
+    if (flashlightOn) {
+      flashlightOn = false;
+      audio.playFlashlightClick();
+    }
+    const res = lighterRig.strikeIgnite(lastDread, trickster.yangFlames);
+    audio.playLighterFlick(res.ignited);
+    if (res.misfired) {
+      hud.showSubtitle('Đá lửa xẹt... chưa bắt lửa.', 1.7, false);
+    }
+  }
+}
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && settingsOverlay.classList.contains('visible')) {
@@ -394,15 +449,11 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 
   if (e.code === 'KeyF' && phase === 'playing') {
-    if (batteryPct <= 0) {
-      flashlightOn = false;
-      audio.playFlashlightClick();
-      phoneRig.flashDeadBattery();
-      hud.showSubtitle('Điện thoại hết pin rồi...', 2.4, false);
-    } else {
-      flashlightOn = !flashlightOn;
-      audio.playFlashlightClick();
-    }
+    toggleFlashlight();
+  }
+
+  if (e.code === 'KeyG' && phase === 'playing') {
+    toggleLighter();
   }
 
   if (e.code === 'KeyE' && phase === 'playing' && currentPromptAction) {
@@ -454,6 +505,7 @@ async function bootstrap(): Promise<void> {
   stalker = new PaddyStalkerSystem(scene, assetManager, textures);
   strikeRig = createStrikeFaceRig(textures);
   scene.add(strikeRig.group);
+  lighterRig = new InHandLighterRig(camera, assetManager);
 
   audio.initFromAssets(assetManager);
   jumpscareDirector.initFromAssets(assetManager);
@@ -508,8 +560,13 @@ function animate(): void {
   let processionProgress = -1;
 
   if (world && (phase === 'menu' || phase === 'loading')) {
+    phoneSpillLight.position.set(0.18, -0.1, -0.35);
+    phoneSpillLight.color.setHex(0xaec4db);
+    phoneSpillLight.distance = 12.0;
+    phoneSpillLight.decay = 1.35;
     phoneSpillLight.intensity = 3.5;
     phoneRig.setVisible(false);
+    lighterRig?.setVisible(false);
     // Warm Opening Café vantage panning softly toward the dark rural lane ahead!
     camera.position.set(1.2 + Math.sin(elapsed * 0.25) * 0.3, 1.65, 6.2);
     camera.rotation.set(-0.02, 0.22 + Math.sin(elapsed * 0.18) * 0.18, 0);
@@ -598,7 +655,7 @@ function animate(): void {
           hud.togglePhone(false);
           requestPointerLock();
         }
-        hud.showSubtitle('Điện thoại hết pin rồi... đèn tắt phụt.', 3.2, true);
+        hud.showSubtitle('Điện thoại hết pin rồi... bấm [G] bật bật lửa dự phòng.', 3.6, true);
       }
     }
 
@@ -607,8 +664,6 @@ function animate(): void {
     const lowFlameFlicker = trickster.yangFlames <= 1 && Math.sin(elapsed * 29) > 0.72 ? 0.22 : 1.0;
     const lightMult = lowBatFlicker * lowFlameFlicker;
     flashlight.intensity = flashlightOn && batteryPct > 0 ? 76.0 * lightMult : 0.0;
-    phoneSpillLight.intensity =
-      batteryPct <= 0 ? 0.0 : flashlightOn ? 5.4 * lightMult : 0.45;
 
     _flashOff.set(0.24, -0.2, -0.32).applyQuaternion(camera.quaternion);
     flashlight.position.copy(camera.position).add(_flashOff);
@@ -641,7 +696,45 @@ function animate(): void {
     );
 
     dread = dirResult.dread;
+    lastDread = dread;
     chill = dirResult.chill;
+    if (dirResult.spiritHint.gustBlowOut && lighterRig && lighterRig.blowOut()) {
+      audio.playLighterBlowOut();
+      audio.setLighterBurnLoop(false);
+      hud.showSubtitle('Gió lạnh thổi tắt ngọn lửa...', 2.5, true);
+    }
+
+    const lighterOut = lighterRig
+      ? lighterRig.update(dt, elapsed, camera, {
+          walkBob: headBobPhase,
+          isMoving: moveSpeed > 0.15,
+          moveSpeed,
+          yaw,
+          dread,
+          yangFlames: trickster.yangFlames,
+          phoneOpen: hud.phoneOpen,
+          spiritHint: dirResult.spiritHint,
+        })
+      : null;
+
+    audio.setLighterBurnLoop(
+      Boolean(lighterRig?.isLit),
+      Math.min(1, moveSpeed / 2.85 + (dirResult.spiritHint.active ? dirResult.spiritHint.intensity * 0.5 : 0))
+    );
+
+    if (lighterOut && lighterOut.active) {
+      phoneSpillLight.position.set(-0.16, -0.04, -0.78);
+      phoneSpillLight.color.setHex(lighterOut.colorHex);
+      phoneSpillLight.intensity = lighterOut.intensity;
+      phoneSpillLight.distance = lighterOut.distance;
+      phoneSpillLight.decay = lighterOut.decay;
+    } else {
+      phoneSpillLight.position.set(0.18, -0.1, -0.35);
+      phoneSpillLight.color.setHex(0xaec4db);
+      phoneSpillLight.intensity = batteryPct <= 0 ? 0.0 : flashlightOn ? 5.4 * lightMult : 0.45;
+      phoneSpillLight.distance = 12.0;
+      phoneSpillLight.decay = 1.35;
+    }
     if (dirResult.cameraPitchKick !== 0) {
       pitch = THREE.MathUtils.clamp(pitch + dirResult.cameraPitchKick, -1.25, 1.15);
     }
@@ -709,7 +802,38 @@ function animate(): void {
     );
 
     phoneRig.setVisible(!seq.lockLook);
-    phoneSpillLight.intensity = !seq.lockLook && flashlightOn ? 4.5 : 0.0;
+    lighterRig?.setVisible(!seq.lockLook);
+    if (seq.lockLook) {
+      audio.setLighterBurnLoop(false);
+      phoneSpillLight.intensity = 0.0;
+    } else {
+      const lighterOut = lighterRig
+        ? lighterRig.update(dt, elapsed, camera, {
+            walkBob: headBobPhase,
+            isMoving: keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD'),
+            moveSpeed: 1.9,
+            yaw,
+            dread: 0.08,
+            yangFlames: 3,
+            phoneOpen: false,
+            spiritHint: null,
+          })
+        : null;
+      audio.setLighterBurnLoop(Boolean(lighterRig?.isLit), 0.15);
+      if (lighterOut && lighterOut.active) {
+        phoneSpillLight.position.set(-0.16, -0.04, -0.78);
+        phoneSpillLight.color.setHex(lighterOut.colorHex);
+        phoneSpillLight.intensity = lighterOut.intensity;
+        phoneSpillLight.distance = lighterOut.distance;
+        phoneSpillLight.decay = lighterOut.decay;
+      } else {
+        phoneSpillLight.position.set(0.18, -0.1, -0.35);
+        phoneSpillLight.color.setHex(0xaec4db);
+        phoneSpillLight.intensity = flashlightOn && batteryPct > 0 ? 4.5 : 0.0;
+        phoneSpillLight.distance = 12.0;
+        phoneSpillLight.decay = 1.35;
+      }
+    }
 
     if (!seq.lockMovement && !isPaused) {
       let forwardInput = 0;

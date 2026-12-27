@@ -4,6 +4,7 @@ import type { SouthernWorld } from '../world/southernWorld';
 import type { PaddyStalkerSystem } from '../world/paddyStalker';
 import type { VHSSpatialAudioEngine } from '../audio/audioEngine';
 import type { PhoneHUD } from '../ui/phoneHUD';
+import type { LighterSpiritHint } from '../render/lighterRig';
 
 export interface TricksterUpdateResult {
   dread: number;
@@ -23,6 +24,7 @@ export interface TricksterUpdateResult {
   activePromptLabel: string;
   activePromptBait: boolean;
   activePromptAction: (() => void) | null;
+  spiritHint: LighterSpiritHint;
 }
 
 const WALK_BACK_REMINDERS = [
@@ -120,6 +122,15 @@ export class TricksterDirector {
   private knockTestTimer = 0;
   private queuedDoom: DoomReason | null = null;
   private queuedTrueEnding = false;
+  private choTruGustSent = false;
+  private maDaGustSent = false;
+  private readonly _spiritHint: LighterSpiritHint = {
+    active: false,
+    worldPos: new THREE.Vector3(),
+    intensity: 0,
+    coldBlue: 0,
+    gustBlowOut: false,
+  };
 
   public reset(world: SouthernWorld, hud: PhoneHUD): void {
     this.yangFlames = 3;
@@ -191,6 +202,12 @@ export class TricksterDirector {
     this.knockTestTimer = 0;
     this.queuedDoom = null;
     this.queuedTrueEnding = false;
+    this.choTruGustSent = false;
+    this.maDaGustSent = false;
+    this._spiritHint.active = false;
+    this._spiritHint.intensity = 0;
+    this._spiritHint.coldBlue = 0;
+    this._spiritHint.gustBlowOut = false;
 
     world.resetAllLamps();
     world.resetDynamicProps();
@@ -263,6 +280,12 @@ export class TricksterDirector {
     let trueEndingTriggered = this.queuedTrueEnding;
     this.queuedDoom = null;
     this.queuedTrueEnding = false;
+    this.choTruGustSent = false;
+    this.maDaGustSent = false;
+    this._spiritHint.active = false;
+    this._spiritHint.intensity = 0;
+    this._spiritHint.coldBlue = 0;
+    this._spiritHint.gustBlowOut = false;
 
     let cameraPitchKick = 0;
     let cameraShake = 0;
@@ -958,40 +981,130 @@ export class TricksterDirector {
       };
     }
 
-    // === ESCALATING HEAVY BREATHING PROXIMITY SENSOR (Whenever near/facing ANY unclean entity!) ===
+    // === ESCALATING HEAVY BREATHING PROXIMITY SENSOR & FOLKLORE LIGHTER GHOST COMPASS ===
     let uncleanProximity = 0;
+    let bestSpiritScore = 0;
+    let coldBlue = 0;
+    let gustBlowOut = false;
+    this._spiritHint.active = false;
+
+    const considerSpirit = (
+      tx: number,
+      ty: number,
+      tz: number,
+      maxRange: number,
+      weight: number,
+      blueWeight: number
+    ): void => {
+      const dist = Math.hypot(x - tx, z - tz);
+      if (dist >= maxRange) return;
+      const prox = 1 - dist / maxRange;
+      const score = prox * weight;
+      if (score > bestSpiritScore) {
+        bestSpiritScore = score;
+        this._spiritHint.worldPos.set(tx, ty, tz);
+        this._spiritHint.active = true;
+      }
+      if (blueWeight > 0) {
+        coldBlue = Math.max(coldBlue, Math.min(1, prox * blueWeight));
+      }
+    };
+
     if (!inCafeSafeZone) {
       // 1. Haunted flickering streetlamp with ghost underneath
       for (const sl of world.streetlamps) {
         if (sl.state === 'haunted_flicker') {
           const d = Math.abs(z - sl.z);
           if (d < 18) uncleanProximity = Math.max(uncleanProximity, 1 - d / 18);
+          considerSpirit(sl.ghostBaseX, 1.3, sl.z - 0.55, 18, 0.95, 0.42);
         }
       }
-      // 2. Ma Da surging or peering down broken bridge rail
+      // 2. Ma Da canal cracks, broken rails & surge
+      if (z < -208 && z > -256) {
+        for (const rz of world.brokenRailZones) {
+          const rx = rz.side * 1.45;
+          const rzm = (rz.minZ + rz.maxZ) * 0.5;
+          considerSpirit(rx, -0.2, rzm, 11.5, 0.85, 0.85);
+        }
+        for (const cz of world.bridgeCrackZones) {
+          const cx = (cz.minX + cz.maxX) * 0.5;
+          const czm = (cz.minZ + cz.maxZ) * 0.5;
+          considerSpirit(cx, -0.3, czm, 9.5, 0.78, 0.78);
+        }
+      }
       if (this.maDaStartled || this.maDaRailStareTimer > 0.35) {
         uncleanProximity = Math.max(uncleanProximity, this.maDaStartled ? 1.0 : 0.65);
+        if (this.maDaStartled) {
+          bestSpiritScore = 1.0;
+          this._spiritHint.worldPos.set(this.maDaActiveSide * 1.48, 0.3, this.maDaActiveZ);
+          this._spiritHint.active = true;
+          coldBlue = 1.0;
+          if (!this.maDaGustSent) {
+            this.maDaGustSent = true;
+            gustBlowOut = true;
+          }
+        }
+      } else {
+        this.maDaGustSent = false;
       }
       // 3. Bridge Non La ghost
       const dRoadGhost = Math.hypot(x - world.roadGhostRig.group.position.x, z - world.roadGhostRig.group.position.z);
       if (dRoadGhost < 14) uncleanProximity = Math.max(uncleanProximity, 1 - dRoadGhost / 14);
+      considerSpirit(
+        world.roadGhostRig.group.position.x,
+        1.4,
+        world.roadGhostRig.group.position.z,
+        15,
+        0.85,
+        0.38
+      );
       // 4. Visible Ma Bụi Chuối
       for (const bg of world.bananaGhosts) {
         if (bg.group.visible) {
           const d = Math.hypot(x - bg.group.position.x, z - bg.group.position.z);
           if (d < 16) uncleanProximity = Math.max(uncleanProximity, 1 - d / 16);
+          considerSpirit(bg.group.position.x, 1.2, bg.group.position.z, 17, 0.96, 0.68);
         }
       }
-      // 5. Chó Tru crossing procession
-      if (this.choTruState === 'active') uncleanProximity = Math.max(uncleanProximity, 0.9);
-      // 6. Fake House shadowless figures
+      // 5. Chó Tru crossing procession (cold supernatural draft extinguishes open flame!)
+      if (this.choTruState === 'active') {
+        uncleanProximity = Math.max(uncleanProximity, 0.9);
+        considerSpirit(0, 1.2, -442, 24, 1.0, 0.8);
+        if (processionProgress > 0.08 && !this.choTruGustSent) {
+          this.choTruGustSent = true;
+          gustBlowOut = true;
+        }
+      }
+      // 6. Fake House shadowless figures (turns flame spectral blue, while True House at -674 stays warm!)
       const dFake1 = Math.hypot(x - world.fakeHouse1Grandma.group.position.x, z - world.fakeHouse1Grandma.group.position.z);
       const dFake2 = Math.hypot(x - world.fakeHouse2Ghost.group.position.x, z - world.fakeHouse2Ghost.group.position.z);
       if (dFake1 < 13) uncleanProximity = Math.max(uncleanProximity, 1 - dFake1 / 13);
       if (dFake2 < 13) uncleanProximity = Math.max(uncleanProximity, 1 - dFake2 / 13);
+      considerSpirit(
+        world.fakeHouse1Grandma.group.position.x,
+        1.3,
+        world.fakeHouse1Grandma.group.position.z,
+        20,
+        0.96,
+        0.95
+      );
+      considerSpirit(
+        world.fakeHouse2Ghost.group.position.x,
+        1.3,
+        world.fakeHouse2Ghost.group.position.z,
+        20,
+        0.96,
+        0.9
+      );
       // 7. Active behind-the-back haunt
-      if (this.behindHauntTimer > 0) uncleanProximity = Math.max(uncleanProximity, 0.55);
+      if (this.behindHauntTimer > 0) {
+        uncleanProximity = Math.max(uncleanProximity, 0.55);
+        considerSpirit(x - forward.x * 2.2, 1.4, z - forward.z * 2.2, 8, 0.72, 0.25);
+      }
     }
+    this._spiritHint.intensity = THREE.MathUtils.clamp(bestSpiritScore, 0, 1);
+    this._spiritHint.coldBlue = THREE.MathUtils.clamp(coldBlue, 0, 1);
+    this._spiritHint.gustBlowOut = gustBlowOut;
     audio.updateUncleanProximity(dt, uncleanProximity);
 
     return {
@@ -1012,6 +1125,7 @@ export class TricksterDirector {
       activePromptLabel,
       activePromptBait,
       activePromptAction,
+      spiritHint: this._spiritHint,
     };
   }
 }

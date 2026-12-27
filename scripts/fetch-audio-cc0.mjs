@@ -26,6 +26,9 @@ const DIRECT_FILES = [
   { slot: 'splash_heavy_a', url: 'https://opengameart.org/sites/default/files/splash1_0.wav', out: 'splash_heavy_a.wav' },
   { slot: 'splash_heavy_b', url: 'https://opengameart.org/sites/default/files/splash2_0.wav', out: 'splash_heavy_b.wav' },
   { slot: 'sand_footsteps', url: 'https://opengameart.org/sites/default/files/sand_footsteps_0.mp3', out: 'sand_footsteps.mp3' },
+  { slot: 'lighter_flick', url: 'https://opengameart.org/sites/default/files/z.mp3', out: 'lighter_flick.mp3' },
+  { slot: 'lighter_ignite', url: 'https://opengameart.org/sites/default/files/flame.ogg', out: 'lighter_ignite.ogg' },
+  { slot: 'lighter_burn', url: 'https://opengameart.org/sites/default/files/fire-1.ogg', out: 'lighter_burn.ogg' },
 ];
 
 const ZIP_PACKS = [

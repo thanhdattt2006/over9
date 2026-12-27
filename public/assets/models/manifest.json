@@ -8,5 +8,6 @@
   "Television_01": "./assets/models/Television_01/Television_01_1k.gltf",
   "chinese_tea_table": "./assets/models/chinese_tea_table/chinese_tea_table_1k.gltf",
   "chinese_console_table": "./assets/models/chinese_console_table/chinese_console_table_1k.gltf",
-  "brass_vase_03": "./assets/models/brass_vase_03/brass_vase_03_1k.gltf"
+  "brass_vase_03": "./assets/models/brass_vase_03/brass_vase_03_1k.gltf",
+  "vintage_lighter": "./assets/models/vintage_lighter/vintage_lighter_1k.gltf"
 }

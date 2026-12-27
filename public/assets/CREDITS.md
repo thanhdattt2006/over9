@@ -10,12 +10,14 @@
 - `chinese_tea_table` (2.5k tris) — Grandma's living room tea table
 - `chinese_console_table` (13.6k tris) — Carved wooden Ancestral Altar (*Bàn Thờ Tổ Tiên*)
 - `brass_vase_03` (2.6k tris) — Altar brass flower vase
+- `vintage_lighter` (3.4k tris) — Articulated backup brass lighter (*bật lửa dự phòng*)
 
 ## 2. CC0 Surface Textures (Poly Haven API)
 - `concrete_floor_02`, `brown_mud_02`, `bark_brown_02`, `weathered_brown_planks`, `corrugated_iron_02`, `damaged_plaster`, `clay_roof_tiles`
 
 ## 3. Real Recorded CC0 Horror & Nature Audio (`public/assets/audio/cc0/`)
 - **OpenGameArt.org (CC0 1.0 Public Domain):**
+  - *Zippo Click Sound*, *Catching Fire*, *Fire Crackling* — Backup lighter lid/flint flick, ignition & quiet flame burn loop
   - *Horror Breathing* & *Breathing Tired* — Player startled gasps & shaky fear panting
   - *Footsteps (Leather/Cloth/Outdoor)* & *Tree Creaking* — Multi-variation 4-surface footsteps & wooden bridge groans
   - *7 Ghast Sounds*, *Female Distressed*, *Ghost/Monster Moans* — Ma Bụi Chuối weeping & spatial ghostly whispers

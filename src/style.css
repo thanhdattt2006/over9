@@ -116,7 +116,8 @@ body,
   left: 50%;
   transform: translateX(-50%);
   font-size: 12px;
-  letter-spacing: 1.2px;
+  letter-spacing: 1px;
+  white-space: nowrap;
   color: rgba(215, 210, 192, 0.62);
   pointer-events: none;
   z-index: 6;

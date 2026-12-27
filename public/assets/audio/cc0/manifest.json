@@ -47,6 +47,15 @@
   "sand_footsteps": [
     "./assets/audio/cc0/sand_footsteps.mp3"
   ],
+  "lighter_flick": [
+    "./assets/audio/cc0/lighter_flick.mp3"
+  ],
+  "lighter_ignite": [
+    "./assets/audio/cc0/lighter_ignite.ogg"
+  ],
+  "lighter_burn": [
+    "./assets/audio/cc0/lighter_burn.ogg"
+  ],
   "footstep_real": [
     "./assets/audio/cc0/footstep_real_0.ogg",
     "./assets/audio/cc0/footstep_real_1.ogg",

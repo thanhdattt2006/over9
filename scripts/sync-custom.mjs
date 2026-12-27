@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CUSTOM_ROOT = path.resolve(__dirname, '..', 'public', 'assets', 'custom');
 
 const SLOTS = {
-  models: ['ghost_grandma', 'ghost_nonla', 'stray_dog', 'scarecrow'],
+  models: ['ghost_grandma', 'ghost_nonla', 'stray_dog', 'scarecrow', 'gas_lighter'],
   images: ['jumpscare_face', 'apparition_baba', 'apparition_nonla', 'canal_drowned_face'],
   audio: [
     'voice_call_ut_oi',
@@ -15,6 +15,8 @@ const SLOTS = {
     'southern_night_ambience',
     'slippers_mud',
     'jumpscare_hit',
+    'lighter_flick',
+    'lighter_burn',
   ],
   video: ['jumpscare_cut', 'ending_camera_drop'],
 };

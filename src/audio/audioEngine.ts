@@ -23,6 +23,8 @@ export class VHSSpatialAudioEngine {
   private droneGain: GainNode | null = null;
   private subBassGain: GainNode | null = null;
   private cafeAmbienceGain: GainNode | null = null;
+  private lighterBurnSource: AudioBufferSourceNode | null = null;
+  private lighterBurnGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private customBuffers = new Map<string, AudioBuffer>();
@@ -1352,6 +1354,123 @@ export class VHSSpatialAudioEngine {
     filter.connect(g);
     g.connect(this.sfxGain);
     src.start(now, 0, 0.04);
+  }
+
+  /** Real CC0 Zippo flip-open + flint spark (+ optional Catching Fire whoosh on ignition). */
+  public playLighterFlick(ignited: boolean): void {
+    if (!this.ctx || !this.sfxGain) return;
+    if (!this.playCustomSlot('lighter_flick', undefined, 0.72, 'sfx')) {
+      const flick = this.pickBankBuffer('lighter_flick');
+      if (flick) {
+        this.playBufferClip(flick.buf, {
+          bus: 'sfx',
+          gain: 0.56,
+          rate: 0.96 + Math.random() * 0.08,
+          fadeIn: 0.005,
+          fadeOut: 0.05,
+        });
+      } else {
+        this.playFlashlightClick();
+      }
+    }
+
+    if (ignited) {
+      const ignite = this.pickBankBuffer('lighter_ignite');
+      if (ignite) {
+        window.setTimeout(() => {
+          this.playBufferClip(ignite.buf, {
+            bus: 'sfx',
+            gain: 0.32,
+            rate: 1.05 + Math.random() * 0.1,
+            duration: 0.52,
+            filterType: 'bandpass',
+            filterFreq: 1180,
+            filterQ: 0.85,
+            fadeIn: 0.02,
+            fadeOut: 0.18,
+          });
+        }, 65);
+      }
+    }
+  }
+
+  /** Crisp brass flip-top lid snap shut using the CC0 lighter clip. */
+  public playLighterClose(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const flick = this.pickBankBuffer('lighter_flick');
+    if (flick) {
+      this.playBufferClip(flick.buf, {
+        bus: 'sfx',
+        gain: 0.38,
+        rate: 1.24,
+        duration: 0.24,
+        filterType: 'highpass',
+        filterFreq: 850,
+        fadeIn: 0.004,
+        fadeOut: 0.06,
+      });
+    } else {
+      this.playFlashlightClick();
+    }
+  }
+
+  /** Sudden cold draft puff when Chó Tru / Ma Da wind blows out the lighter flame. */
+  public playLighterBlowOut(): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(620, now);
+    f.frequency.exponentialRampToValueAtTime(190, now + 0.36);
+    f.Q.value = 1.4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.24, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now, 0.2, 0.4);
+  }
+
+  /** Continuous subtle CC0 real fire crackle loop while the lighter flame is burning. */
+  public setLighterBurnLoop(active: boolean, windIntensity = 0): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    if (!active) {
+      if (this.lighterBurnGain) {
+        this.lighterBurnGain.gain.setTargetAtTime(0.0, now, 0.06);
+      }
+      return;
+    }
+
+    if (!this.lighterBurnSource) {
+      const buf = this.customBuffers.get('lighter_burn') ?? this.pickBankBuffer('lighter_burn')?.buf;
+      if (!buf) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1680;
+      bp.Q.value = 0.85;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.0;
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      src.start();
+      this.lighterBurnSource = src;
+      this.lighterBurnGain = g;
+    }
+
+    if (this.lighterBurnGain) {
+      const target = 0.042 + THREE.MathUtils.clamp(windIntensity, 0, 1) * 0.035;
+      this.lighterBurnGain.gain.setTargetAtTime(target, now, 0.1);
+    }
   }
 
   public playPhoneBuzz(isFake = false): void {

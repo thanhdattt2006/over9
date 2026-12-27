@@ -20,6 +20,7 @@ const MODELS = [
   'chinese_tea_table',
   'chinese_console_table',
   'brass_vase_03',
+  'vintage_lighter',
 ];
 
 const TEXTURES = [
