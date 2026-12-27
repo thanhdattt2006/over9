@@ -103,6 +103,9 @@ let flashlightOn = true;
 let batteryPct = 25.0;
 let batteryDeadNotified = false;
 let lastDread = 0.12;
+let lastLockMovement = false;
+let lastSpeedMult = 1.0;
+let lastEyeOffset = 0.0;
 let headBobPhase = 0;
 let stepSoundCooldown = 0;
 let currentPromptAction: (() => void) | null = null;
@@ -274,6 +277,9 @@ function startNewRun(): void {
   camera.fov = BASE_FOV;
   camera.updateProjectionMatrix();
   lastDread = 0.12;
+  lastLockMovement = false;
+  lastSpeedMult = 1.0;
+  lastEyeOffset = 0.0;
   headBobPhase = 0;
   currentPromptAction = null;
   keys.clear();
@@ -306,12 +312,12 @@ function startNewRun(): void {
   requestPointerLock();
 }
 
-function triggerDoom(reason: DoomReason): void {
+function triggerDoom(reason: DoomReason, contextSide: -1 | 1 = -1): void {
   if (phase !== 'playing') return;
   phase = 'doom_sequence';
   hud.togglePhone(false);
   currentPromptAction = null;
-  jumpscareDirector.start(reason, camera, audio, hud);
+  jumpscareDirector.start(reason, camera, audio, hud, contextSide);
 }
 
 function finishEnding(endingType: EndingType): void {
@@ -620,14 +626,14 @@ function animate(): void {
     let forwardInput = 0;
     let strafeInput = 0;
 
-    if (!hud.phoneOpen) {
+    if (!hud.phoneOpen && !lastLockMovement) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) forwardInput += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) forwardInput -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) strafeInput += 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) strafeInput -= 1;
     }
 
-    const hasMoveInput = forwardInput !== 0 || strafeInput !== 0;
+    const hasMoveInput = !lastLockMovement && (forwardInput !== 0 || strafeInput !== 0);
     const wantsSprint =
       hasMoveInput && !hud.phoneOpen && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !inMud;
     const stam = stamina.update(dt, wantsSprint, hasMoveInput, inMud);
@@ -642,7 +648,7 @@ function animate(): void {
       forwardInput /= len;
       strafeInput /= len;
 
-      const speed = (isSprinting ? 2.85 : 1.92) * stam.speedMultiplier * (inMud ? 0.58 : 1.0);
+      const speed = (isSprinting ? 2.85 : 1.92) * stam.speedMultiplier * lastSpeedMult * (inMud ? 0.58 : 1.0);
 
       const fwdX = -Math.sin(yaw);
       const fwdZ = -Math.cos(yaw);
@@ -689,7 +695,11 @@ function animate(): void {
     const shakeY = activeShake > 0.01 ? (Math.random() - 0.5) * 0.09 * activeShake : 0;
     const shakeRoll = activeShake > 0.01 ? (Math.random() - 0.5) * 0.08 * activeShake : 0;
 
-    camera.position.set(playerPos.x + bobX + shakeX, EYE_HEIGHT + porchLift + bobY + shakeY, playerPos.z);
+    camera.position.set(
+      playerPos.x + bobX + shakeX,
+      EYE_HEIGHT + porchLift + lastEyeOffset + bobY + shakeY,
+      playerPos.z
+    );
     camera.rotation.set(pitch, yaw, shakeRoll);
 
     // Real battery drain: 25% -> 0% (~4m23s torch ON at 0.095%/s -> pairs with 66% lighter gas & 12 streetlamps!)
@@ -758,6 +768,24 @@ function animate(): void {
 
     dread = dirResult.dread;
     lastDread = dread;
+    lastLockMovement = dirResult.lockMovement;
+    lastSpeedMult = dirResult.speedMultiplier;
+    lastEyeOffset = THREE.MathUtils.lerp(lastEyeOffset, dirResult.eyeHeightOffset, Math.min(1, dt * 10));
+    if (dirResult.lockMovement) {
+      velX = 0;
+      velZ = 0;
+    }
+    if (dirResult.forcedLookTarget) {
+      const tdx = dirResult.forcedLookTarget.x - camera.position.x;
+      const tdy = dirResult.forcedLookTarget.y - camera.position.y;
+      const tdz = dirResult.forcedLookTarget.z - camera.position.z;
+      const targetYaw = Math.atan2(-tdx, -tdz);
+      const targetPitch = Math.atan2(tdy, Math.max(0.05, Math.hypot(tdx, tdz)));
+      const yawDelta = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+      yaw += yawDelta * Math.min(1, dt * 8.5);
+      pitch = THREE.MathUtils.lerp(pitch, THREE.MathUtils.clamp(targetPitch, -1.2, 1.1), Math.min(1, dt * 8.5));
+      camera.rotation.set(pitch, yaw, shakeRoll);
+    }
     chill = dirResult.chill;
     if (dirResult.spiritHint.gustBlowOut && lighterRig && lighterRig.blowOut()) {
       audio.playLighterBlowOut();
@@ -871,7 +899,7 @@ function animate(): void {
     if (dirResult.trueEndingTriggered) {
       finishEnding('true_home');
     } else if (dirResult.doomTriggered) {
-      triggerDoom(dirResult.doomTriggered);
+      triggerDoom(dirResult.doomTriggered, dirResult.doomContextSide);
     }
   } else if (world && strikeRig && phase === 'doom_sequence') {
     const seq = jumpscareDirector.update(

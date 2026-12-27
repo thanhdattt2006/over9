@@ -10,7 +10,7 @@ export interface EntityRig {
   setSway: (time: number, active: boolean) => void;
   faceCameraY: (cameraPos: THREE.Vector3) => void;
   updateAnimation: (dt: number) => void;
-  playClip: (name: string) => void;
+  playClip: (name: string, options?: { loopOnce?: boolean; forceRestart?: boolean }) => void;
 }
 
 export interface StrikeFaceRig {
@@ -121,11 +121,19 @@ export function createApparitionRig(
     }
   };
 
-  const playClip = (name: string): void => {
+  const playClip = (name: string, options?: { loopOnce?: boolean; forceRestart?: boolean }): void => {
     const next = actions.get(name.toLowerCase());
-    if (!next || next === activeAction) return;
-    if (activeAction) activeAction.fadeOut(0.2);
-    next.reset().fadeIn(0.2).play();
+    if (!next) return;
+    if (next === activeAction && !options?.forceRestart) return;
+    if (options?.loopOnce) {
+      next.setLoop(THREE.LoopOnce, 1);
+      next.clampWhenFinished = true;
+    } else {
+      next.setLoop(THREE.LoopRepeat, Infinity);
+      next.clampWhenFinished = false;
+    }
+    if (activeAction && activeAction !== next) activeAction.fadeOut(0.16);
+    next.reset().fadeIn(0.14).play();
     activeAction = next;
   };
 
@@ -244,6 +252,10 @@ export function createStrikeFaceRig(assets: AssetManager, textures: RuralTexture
       case 'nonla':
         faceMat.map = textures.jumpscareNonLa;
         faceMat.color.setHex(0xf2f0e6);
+        break;
+      case 'nonla_faceless':
+        faceMat.map = textures.jumpscareNonLaFaceless;
+        faceMat.color.setHex(0xf6f8f4);
         break;
       case 'darkness_lure':
         faceMat.map = textures.jumpscareDarknessLure;

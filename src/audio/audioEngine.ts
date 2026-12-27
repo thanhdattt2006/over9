@@ -885,6 +885,144 @@ export class VHSSpatialAudioEngine {
     });
   }
 
+  /** Heavy iron gate slamming shut ("ĐÙNG!") behind the player inside a Fake House yard! */
+  public playIronGateSlam(pos: THREE.Vector3): void {
+    if (!this.ctx || !this.horrorGain) return;
+    const now = this.ctx.currentTime;
+    const panner = this.createPanner(pos, 2.2, 32);
+    panner.connect(this.horrorGain);
+    if (this.reverbSend) {
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.55;
+      panner.connect(wet);
+      wet.connect(this.reverbSend);
+    }
+
+    // 1. Deep heavy chest-thump impact ("ĐÙNG!")
+    const thump = this.ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(118, now);
+    thump.frequency.exponentialRampToValueAtTime(28, now + 0.34);
+    const tg = this.ctx.createGain();
+    tg.gain.setValueAtTime(0.95, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    thump.connect(tg);
+    tg.connect(panner);
+    thump.start(now);
+    thump.stop(now + 0.45);
+
+    // 2. Harsh metallic gate bar clang & rattle
+    [290, 465, 730].forEach((freq, i) => {
+      const osc = this.ctx!.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.88, now + 0.28);
+      const bp = this.ctx!.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq * 1.4;
+      bp.Q.value = 5.0;
+      const g = this.ctx!.createGain();
+      g.gain.setValueAtTime(0.24 / (i + 1), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.32 + i * 0.06);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(panner);
+      osc.start(now);
+      osc.stop(now + 0.44);
+    });
+
+    if (this.noiseBuffer) {
+      const burst = this.ctx.createBufferSource();
+      burst.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 1350;
+      hp.Q.value = 1.2;
+      const bg = this.ctx.createGain();
+      bg.gain.setValueAtTime(0.52, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      burst.connect(hp);
+      hp.connect(bg);
+      bg.connect(panner);
+      burst.start(now, 0.05, 0.28);
+    }
+
+    const creak = this.pickBankBuffer('tree_creak');
+    if (creak) {
+      this.playBufferClip(creak.buf, {
+        bus: 'horror',
+        worldPos: pos,
+        gain: 0.48,
+        rate: 1.7,
+        duration: 0.35,
+        filterType: 'bandpass',
+        filterFreq: 1200,
+        reverbWet: 0.35,
+      });
+    }
+  }
+
+  /** Wooden bridge railing / rotten plank cracking violently apart as Ma Da drags you into the canal! */
+  public playWoodRailBreak(pos: THREE.Vector3): void {
+    const creak = this.pickBankBuffer('tree_creak');
+    if (creak) {
+      this.playBufferClip(creak.buf, {
+        bus: 'horror',
+        worldPos: pos,
+        gain: 0.92,
+        rate: 0.72,
+        duration: 0.72,
+        filterType: 'bandpass',
+        filterFreq: 560,
+        filterQ: 1.2,
+        reverbWet: 0.4,
+      });
+    }
+    if (this.ctx && this.horrorGain && this.noiseBuffer) {
+      const now = this.ctx.currentTime;
+      const panner = this.createPanner(pos, 1.8, 28);
+      panner.connect(this.horrorGain);
+      // Triple splintering wood snap bursts
+      [0, 0.08, 0.17].forEach((off, idx) => {
+        const t = now + off;
+        const src = this.ctx!.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx!.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 780 + idx * 320;
+        bp.Q.value = 1.6;
+        const g = this.ctx!.createGain();
+        g.gain.setValueAtTime(0.75 / (idx * 0.35 + 1), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(panner);
+        src.start(t, 0.1 + idx * 0.12, 0.16);
+      });
+    }
+    this.playMaDaSplashGrab(pos, true);
+  }
+
+  /** Low unsettling chuckle right as Ông Chú Nón Lá slowly lifts his faceless smiling head! */
+  public playNonLaRevealLaugh(pos: THREE.Vector3): void {
+    const cackle = this.pickBankBuffer('evil_cackle') ?? this.pickBankBuffer('ghost_moan');
+    if (cackle) {
+      this.playBufferClip(cackle.buf, {
+        bus: 'horror',
+        worldPos: pos,
+        gain: 0.72,
+        rate: 0.68,
+        duration: 1.35,
+        filterType: 'bandpass',
+        filterFreq: 760,
+        filterQ: 1.35,
+        reverbWet: 0.6,
+        fadeIn: 0.08,
+        fadeOut: 0.25,
+      });
+    }
+  }
+
   /** Real creaking iron gate sound (uses CC0 tree_creak pitch-lifted for rusty metal groan + latch clank!). */
   public playIronGateCreak(pos: THREE.Vector3): void {
     const creak = this.pickBankBuffer('tree_creak');
@@ -1673,27 +1811,28 @@ export class VHSSpatialAudioEngine {
     src.start(now, 0.3, 1.4);
   }
 
-  /** Real CC0 haunting canine howl for Chó Tru! */
-  public playDogHowl(pos: THREE.Vector3): void {
-    if (this.playCustomSlot('dog_howl_real', pos, 0.9, 'horror')) return;
+  /** Real CC0 haunting canine howl for Chó Tru (supports distant-to-close gainScale!). */
+  public playDogHowl(pos: THREE.Vector3, gainScale = 1.0): void {
+    const scale = THREE.MathUtils.clamp(gainScale, 0.15, 1.35);
+    if (this.playCustomSlot('dog_howl_real', pos, 0.9 * scale, 'horror')) return;
     const howl = this.pickBankBuffer('wolf_howl');
     if (howl) {
       this.playBufferClip(howl.buf, {
         bus: 'horror',
         worldPos: pos,
-        gain: 0.68,
+        gain: 0.72 * scale,
         rate: 0.86 + Math.random() * 0.1,
         filterType: 'lowpass',
-        filterFreq: 2400,
-        reverbWet: 0.65,
-        refDistance: 4.0,
-        maxDistance: 56,
+        filterFreq: scale < 0.45 ? 1250 : 2400,
+        reverbWet: scale < 0.45 ? 0.85 : 0.65,
+        refDistance: 4.5,
+        maxDistance: 72,
       });
       return;
     }
     if (!this.ctx || !this.horrorGain) return;
     const now = this.ctx.currentTime;
-    const panner = this.createPanner(pos, 4.0, 48);
+    const panner = this.createPanner(pos, 4.5, 68);
     panner.connect(this.horrorGain);
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
@@ -1702,7 +1841,7 @@ export class VHSSpatialAudioEngine {
     osc.frequency.exponentialRampToValueAtTime(235, now + 3.2);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.22, now + 0.45);
+    g.gain.linearRampToValueAtTime(0.22 * scale, now + 0.45);
     g.gain.exponentialRampToValueAtTime(0.001, now + 3.3);
     osc.connect(g);
     g.connect(panner);
@@ -1811,12 +1950,12 @@ export class VHSSpatialAudioEngine {
       if (fs) this.playBufferClip(fs.buf, { bus: 'master', gain: 1.22, rate: 1.0, duration: 1.35 });
       const cry = this.pickBankBuffer('ghost_cry');
       if (cry) this.playBufferClip(cry.buf, { bus: 'master', gain: 0.9, rate: 1.1, duration: 1.1 });
-    } else if (archetype === 'nonla') {
-      // NON LA: Brutal horror shriek + deep ghost moan (+25%!)
+    } else if (archetype === 'nonla' || archetype === 'nonla_faceless') {
+      // NON LA / FACELESS GRIN: Brutal horror shriek + unsettling distorted grin cackle (+25%!)
       const sh = this.pickBankBuffer('scream_horror') ?? this.pickBankBuffer('evil_screech');
-      if (sh) this.playBufferClip(sh.buf, { bus: 'master', gain: 1.2, rate: 0.95, duration: 1.3 });
-      const gm = this.pickBankBuffer('ghost_moan');
-      if (gm) this.playBufferClip(gm.buf, { bus: 'master', gain: 0.92, rate: 0.82, duration: 1.3 });
+      if (sh) this.playBufferClip(sh.buf, { bus: 'master', gain: 1.24, rate: archetype === 'nonla_faceless' ? 0.88 : 0.95, duration: 1.35 });
+      const ck = archetype === 'nonla_faceless' ? this.pickBankBuffer('evil_cackle') : this.pickBankBuffer('ghost_moan');
+      if (ck) this.playBufferClip(ck.buf, { bus: 'master', gain: 1.0, rate: 0.78, duration: 1.35 });
     } else if (archetype === 'darkness_lure') {
       // MA DẮT ĐƯỜNG (Ending 7/7): Piercing dark shriek + hollow echoing moan out of pitch blackness!
       const sh = this.pickBankBuffer('scream_horror') ?? this.pickBankBuffer('scream_female_high');

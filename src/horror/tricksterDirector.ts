@@ -20,7 +20,12 @@ export interface TricksterUpdateResult {
   signalBars: number;
   incomingFakeCall: boolean;
   doomTriggered: DoomReason | null;
+  doomContextSide: -1 | 1;
   trueEndingTriggered: boolean;
+  lockMovement: boolean;
+  speedMultiplier: number;
+  eyeHeightOffset: number;
+  forcedLookTarget: THREE.Vector3 | null;
   activePromptLabel: string;
   activePromptBait: boolean;
   activePromptAction: (() => void) | null;
@@ -54,7 +59,6 @@ export class TricksterDirector {
   private maGiauActive = false;
   private maGiauTimer = 0;
   private maGiauCooldown = 0;
-  private idleTimer = 0;
   private lookBackTimer = 0;
   private behindHauntTimer = 0;
   private baitCallTimer = 0;
@@ -74,15 +78,35 @@ export class TricksterDirector {
   private moonRiseStarted = false;
   private moonVisibility = 0;
 
-  // Ma Da Bridge Hazard states
-  private bridgeCrackCooldown = 0;
-  private bridgeCrackHits = 0;
+  // Ma Da Bridge Hazard states (3 independent hazards: plank holes, broken rails, intact rails)
+  private bridgeHoleSnared = false;
+  private bridgeSnareTimer = 0;
+  private bridgeSnareSide: -1 | 1 = 1;
   private maDaRailStareTimer = 0;
-  private maDaStartled = false;
-  private maDaLingerAfterStartle = 0;
+  private maDaBrokenRailSurging = false;
+  private maDaSurgeHoldTimer = 0;
   private maDaActiveSide: -1 | 1 = -1;
   private maDaActiveZ = -228;
   private maDaRiseProgress = 0;
+
+  // Ông Chú Nón Lá faceless grin reveal state
+  private nonLaRevealActive = false;
+  private nonLaRevealTimer = 0;
+  private readonly _nonLaStartPos = new THREE.Vector3(1.55, 0, -257);
+
+  // Chó Tru progressive distant-to-close howl & strict rule states
+  private triggeredChoTruFar = false;
+  private triggeredChoTruMid = false;
+  private choTruLookUpGrace = 0;
+
+  // Fake House #1 & #2 gate-slam & beckon trap state
+  private fakeHouseTrapState: 'idle' | 'gate_slammed' | 'beckoned' = 'idle';
+  private fakeTrapHouseIdx: 1 | 2 = 1;
+  private fakeTrapTimer = 0;
+
+  // Scratch vectors (zero GC allocations)
+  private readonly _forcedLookVec = new THREE.Vector3();
+  private readonly _toGhostXZ = new THREE.Vector3();
 
   // Story & Biome beats across 720m
   private sentIntroSms = false;
@@ -121,8 +145,8 @@ export class TricksterDirector {
   private knockTestState: 'pending' | 'knocking' | 'done' = 'pending';
   private knockTestTimer = 0;
   private queuedDoom: DoomReason | null = null;
+  private queuedDoomSide: -1 | 1 = -1;
   private queuedTrueEnding = false;
-  private choTruGustSent = false;
   private maDaGustSent = false;
   private darknessTimer = 0;
   private darknessLureWhispered = false;
@@ -143,7 +167,6 @@ export class TricksterDirector {
     this.maGiauActive = false;
     this.maGiauTimer = 0;
     this.maGiauCooldown = 0;
-    this.idleTimer = 0;
     this.lookBackTimer = 0;
     this.behindHauntTimer = 0;
     this.baitCallTimer = 0;
@@ -162,12 +185,22 @@ export class TricksterDirector {
     this.moonRiseStarted = false;
     this.moonVisibility = 0;
 
-    this.bridgeCrackCooldown = 0;
-    this.bridgeCrackHits = 0;
+    this.bridgeHoleSnared = false;
+    this.bridgeSnareTimer = 0;
+    this.bridgeSnareSide = 1;
     this.maDaRailStareTimer = 0;
-    this.maDaStartled = false;
-    this.maDaLingerAfterStartle = 0;
+    this.maDaBrokenRailSurging = false;
+    this.maDaSurgeHoldTimer = 0;
     this.maDaRiseProgress = 0;
+
+    this.nonLaRevealActive = false;
+    this.nonLaRevealTimer = 0;
+    this.triggeredChoTruFar = false;
+    this.triggeredChoTruMid = false;
+    this.choTruLookUpGrace = 0;
+    this.fakeHouseTrapState = 'idle';
+    this.fakeTrapHouseIdx = 1;
+    this.fakeTrapTimer = 0;
 
     this.sentIntroSms = false;
     this.triggeredSlippers1 = false;
@@ -205,8 +238,8 @@ export class TricksterDirector {
     this.knockTestState = 'pending';
     this.knockTestTimer = 0;
     this.queuedDoom = null;
+    this.queuedDoomSide = -1;
     this.queuedTrueEnding = false;
-    this.choTruGustSent = false;
     this.maDaGustSent = false;
     this._spiritHint.active = false;
     this._spiritHint.intensity = 0;
@@ -262,7 +295,7 @@ export class TricksterDirector {
     playerSpeed: number,
     flashlightOn: boolean,
     hasAnyPersonalLight: boolean,
-    phoneOpen: boolean,
+    _phoneOpen: boolean,
     world: SouthernWorld,
     stalker: PaddyStalkerSystem,
     audio: VHSSpatialAudioEngine,
@@ -275,18 +308,21 @@ export class TricksterDirector {
     this.behindHauntTimer = Math.max(0, this.behindHauntTimer - dt);
     this.baitCallTimer = Math.max(0, this.baitCallTimer - dt);
     this.walkBackReminderCooldown = Math.max(0, this.walkBackReminderCooldown - dt);
-    this.bridgeCrackCooldown = Math.max(0, this.bridgeCrackCooldown - dt);
 
     const z = playerPos.z;
     const x = playerPos.x;
     const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw)).normalize();
 
     let doomTriggered: DoomReason | null = this.queuedDoom;
+    let doomContextSide: -1 | 1 = this.queuedDoomSide;
     let trueEndingTriggered = this.queuedTrueEnding;
+    let lockMovement = false;
+    let speedMultiplier = 1.0;
+    let eyeHeightOffset = 0.0;
+    let forcedLookTarget: THREE.Vector3 | null = null;
     this.queuedDoom = null;
+    this.queuedDoomSide = -1;
     this.queuedTrueEnding = false;
-    this.choTruGustSent = false;
-    this.maDaGustSent = false;
     this._spiritHint.active = false;
     this._spiritHint.intensity = 0;
     this._spiritHint.coldBlue = 0;
@@ -419,120 +455,163 @@ export class TricksterDirector {
       audio.playEerieWhisper(playerPos, forward, -1, false);
     }
 
-    // === CHẶNG 3: CẦU KÊNH 4 (36m) — MA DA CRACKED PLANK SPRINT TRAP & 2-STAGE BROKEN RAILING TRAP! ===
+    // === CHẶNG 3: CẦU KÊNH 4 (40m) — 3 INDEPENDENT MA DA HAZARDS (HOLE SNARE, 2s BROKEN RAIL, INTACT RAIL SNAP!) ===
     const onBridge = world.isOnWoodenBridge(x, z);
     if (!this.triggeredBridgeCreakSplash && z < -219) {
       this.triggeredBridgeCreakSplash = true;
       audio.playRiceSplash(new THREE.Vector3(1.8, -0.5, -225));
     }
 
-    // Hazard A: Sprinting blindly across either cracked/gapped plank section -> Ma Da ankle grab!
-    if (onBridge && this.bridgeCrackCooldown <= 0 && playerSpeed > 2.2) {
+    const canalMat = world.canalFaceMesh.material as THREE.MeshBasicMaterial;
+
+    // Hazard A: Stepping onto EITHER rotten plank hole (at ANY speed!) -> Instant foot snare lock!
+    // Look down at the hole -> pulled immediately (0s); otherwise pulled after 2.0s!
+    if (this.bridgeHoleSnared) {
+      lockMovement = true;
+      eyeHeightOffset = -0.24;
+      this.bridgeSnareTimer += dt;
+      this.trackingTear = Math.max(this.trackingTear, 0.55 + this.bridgeSnareTimer * 0.2);
+      cameraShake = Math.max(cameraShake, 0.35 + this.bridgeSnareTimer * 0.22);
+      world.canalFaceMesh.position.set(x, -0.5, z - 0.1);
+      canalMat.opacity = Math.min(0.92, 0.45 + this.bridgeSnareTimer * 0.3);
+
+      if (cameraPitch < -0.42 || this.bridgeSnareTimer >= 2.0) {
+        doomTriggered = 'ma_da_hole';
+        doomContextSide = this.bridgeSnareSide;
+      }
+    } else if (onBridge && !this.maDaBrokenRailSurging) {
       for (const crack of world.bridgeCrackZones) {
         if (x >= crack.minX && x <= crack.maxX && z >= crack.minZ && z <= crack.maxZ) {
-          this.bridgeCrackCooldown = 3.5;
-          this.bridgeCrackHits++;
-          cameraPitchKick = -0.52;
-          cameraShake = Math.max(cameraShake, 0.85);
-          this.trackingTear = Math.max(this.trackingTear, 0.9);
+          this.bridgeHoleSnared = true;
+          this.bridgeSnareTimer = 0;
+          this.bridgeSnareSide = crack.side;
+          lockMovement = true;
+          eyeHeightOffset = -0.24;
+          cameraPitchKick = -0.18;
+          cameraShake = Math.max(cameraShake, 0.78);
+          this.trackingTear = Math.max(this.trackingTear, 0.8);
           audio.playMaDaSplashGrab(new THREE.Vector3(x, -0.45, z), true);
           audio.triggerPlayerStartle(1.0);
+          hud.showSubtitle('Chân bị kẹt cứng trong khe ván mục... có bàn tay lạnh đang nắm chặt cổ chân!', 2.4, true);
+          break;
+        }
+      }
+    }
 
-          if (this.bridgeCrackHits >= 2 || this.yangFlames <= 1) {
-            doomTriggered = 'ma_da_drag';
-          } else {
-            doomTriggered =
-              this.extinguishFlame('Có bàn tay lạnh ngắt dưới khe cầu túm cổ chân!', audio, hud, 'ma_da_drag') ??
-              doomTriggered;
+    // Hazard B & C: Broken Railing (2.0s surge -> instant drag!) & Intact Railing (1.6s -> -1 Yang Flame, or rail-snap POV if Yang == 1!)
+    // STRICTLY checks horizontal facing direction toward the canal edge so walking straight looking down at planks NEVER false-triggers!
+    if (!this.bridgeHoleSnared) {
+      let activeBrokenRail: { side: -1 | 1; z: number } | null = null;
+      if (onBridge) {
+        for (const rz of world.brokenRailZones) {
+          if (x >= rz.minX && x <= rz.maxX && z >= rz.minZ && z <= rz.maxZ) {
+            activeBrokenRail = { side: rz.side, z };
+            break;
           }
-          break;
         }
       }
-    }
 
-    // Hazard B: Standing beside a BROKEN railing section & peering down at dark water!
-    // 1.3s -> Ma Da surges up to startle! Linger +2.0s more -> Ma Da grabs ankle & drags player under!
-    let activeBrokenRail: { side: -1 | 1; z: number } | null = null;
-    if (onBridge) {
-      for (const rz of world.brokenRailZones) {
-        if (x >= rz.minX && x <= rz.maxX && z >= rz.minZ && z <= rz.maxZ) {
-          activeBrokenRail = { side: rz.side, z };
-          break;
+      if (this.maDaBrokenRailSurging) {
+        // 0.55s close-range Ma Da surge right at the broken edge -> instant drag into water!
+        lockMovement = true;
+        this.maDaSurgeHoldTimer += dt;
+        this.maDaRiseProgress = 1.0;
+        this.trackingTear = 0.9;
+        cameraShake = Math.max(cameraShake, 0.65);
+        this._forcedLookVec.set(this.maDaActiveSide * 1.48, 0.92, this.maDaActiveZ);
+        forcedLookTarget = this._forcedLookVec;
+        world.setMaDaSurge(this.maDaActiveSide, this.maDaActiveZ, 1.0, true);
+        if (this.maDaSurgeHoldTimer >= 0.55) {
+          doomTriggered = 'ma_da_broken_rail';
+          doomContextSide = this.maDaActiveSide;
         }
-      }
-    }
-
-    const canalMat = world.canalFaceMesh.material as THREE.MeshBasicMaterial;
-    if (activeBrokenRail && cameraPitch < -0.34) {
-      this.maDaActiveSide = activeBrokenRail.side;
-      this.maDaActiveZ = z - 0.25;
-      world.canalFaceMesh.position.set(activeBrokenRail.side * 1.65, -0.5, z - 0.6);
-
-      if (!this.maDaStartled) {
+      } else if (activeBrokenRail && forward.x * activeBrokenRail.side > 0.45 && cameraPitch < -0.32) {
+        this.maDaActiveSide = activeBrokenRail.side;
+        this.maDaActiveZ = z - 0.15;
+        world.canalFaceMesh.position.set(activeBrokenRail.side * 1.65, -0.5, z - 0.35);
         this.maDaRailStareTimer += dt;
-        canalMat.opacity = Math.min(0.88, this.maDaRailStareTimer * 0.72);
-        this.trackingTear = Math.max(this.trackingTear, 0.34);
+        canalMat.opacity = Math.min(0.9, this.maDaRailStareTimer * 0.48);
+        this.trackingTear = Math.max(this.trackingTear, 0.25 + this.maDaRailStareTimer * 0.18);
 
-        if (this.maDaRailStareTimer >= 1.3) {
-          // STAGE 1 CLIMAX: Ma Da surges up right beside the broken railing!
-          this.maDaStartled = true;
-          this.maDaLingerAfterStartle = 0;
+        if (this.maDaRailStareTimer >= 2.0) {
+          this.maDaBrokenRailSurging = true;
+          this.maDaSurgeHoldTimer = 0;
           this.maDaRiseProgress = 1.0;
-          this.trackingTear = 0.9;
-          cameraShake = Math.max(cameraShake, 0.9);
-          audio.playMaDaSplashGrab(
-            new THREE.Vector3(this.maDaActiveSide * 1.4, 0.2, this.maDaActiveZ),
-            false
-          );
-          audio.triggerPlayerStartle(0.95);
-          hud.showSubtitle('Nó ngoi lên sát mép cầu!', 2.2, true);
+          this.trackingTear = 0.95;
+          cameraShake = Math.max(cameraShake, 0.92);
+          audio.playMaDaSplashGrab(new THREE.Vector3(this.maDaActiveSide * 1.4, 0.2, this.maDaActiveZ), false);
+          audio.triggerPlayerStartle(1.0);
+          hud.showSubtitle('Nó ngoi lên sát mép cầu!', 1.6, true);
+          world.setMaDaSurge(this.maDaActiveSide, this.maDaActiveZ, 1.0, true);
         }
       } else {
-        // STAGE 2: 2.0-SECOND GRACE WINDOW — lingering 2 more seconds triggers ankle drag capture!
-        this.maDaLingerAfterStartle += dt;
-        this.maDaRiseProgress = Math.min(1.0, this.maDaRiseProgress + dt * 4.0);
-        this.trackingTear = Math.max(this.trackingTear, 0.52 + this.maDaLingerAfterStartle * 0.22);
-        cameraShake = Math.max(cameraShake, 0.28 + this.maDaLingerAfterStartle * 0.2);
+        this.maDaRailStareTimer = Math.max(0, this.maDaRailStareTimer - dt * 1.6);
+        this.maDaRiseProgress = Math.max(0, this.maDaRiseProgress - dt * 2.8);
+        world.setMaDaSurge(
+          this.maDaActiveSide,
+          this.maDaActiveZ,
+          this.maDaRiseProgress,
+          this.maDaRiseProgress > 0.02
+        );
 
-        if (this.maDaLingerAfterStartle >= 2.0) {
-          cameraPitchKick = -0.68;
-          audio.playMaDaSplashGrab(new THREE.Vector3(x, -0.4, z), true);
-          doomTriggered = 'ma_da_drag';
+        // Hazard C: Standing along INTACT bridge railing, turning outward toward the canal & peering down!
+        // Yang > 1 -> -1 Yang Flame; Yang == 1 -> Ma Da violently snaps entire railing into water (0s immediate POV!)
+        const lookingOutwardOverRail = onBridge && !activeBrokenRail && Math.abs(forward.x) > 0.55 && cameraPitch < -0.4;
+        if (lookingOutwardOverRail) {
+          const intactSide: -1 | 1 = forward.x < 0 ? -1 : 1;
+          world.canalFaceMesh.position.set(intactSide * 1.85, -0.5, z - 0.45);
+          this.canalStareTimer += dt;
+          canalMat.opacity = Math.min(0.86, this.canalStareTimer * 0.56);
+          this.trackingTear = Math.max(this.trackingTear, 0.3);
+
+          if (this.canalStareTimer >= 1.6) {
+            this.canalStareTimer = 0;
+            if (this.yangFlames <= 1) {
+              doomTriggered = 'ma_da_rail_break';
+              doomContextSide = intactSide;
+            } else {
+              doomTriggered = this.extinguishFlame('Đó không phải bóng mình...', audio, hud, 'ma_da_rail_break') ?? doomTriggered;
+              audio.playMaDaSplashGrab(new THREE.Vector3(intactSide * 1.8, -0.4, z), false);
+              cameraShake = Math.max(cameraShake, 0.48);
+            }
+          }
+        } else {
+          this.canalStareTimer = Math.max(0, this.canalStareTimer - dt * 1.8);
+          canalMat.opacity = Math.max(0, canalMat.opacity - dt * 1.4);
         }
       }
-      world.setMaDaSurge(this.maDaActiveSide, this.maDaActiveZ, this.maDaRiseProgress, this.maDaStartled);
-    } else {
-      // Player pulled back or looked away -> Ma Da sinks smoothly back below dark water!
-      this.maDaRailStareTimer = Math.max(0, this.maDaRailStareTimer - dt * 1.5);
-      if (this.maDaStartled) {
-        this.maDaRiseProgress = Math.max(0, this.maDaRiseProgress - dt * 2.6);
-        this.maDaLingerAfterStartle = Math.max(0, this.maDaLingerAfterStartle - dt * 1.4);
-        if (this.maDaRiseProgress <= 0.02) {
-          this.maDaStartled = false;
-          this.maDaLingerAfterStartle = 0;
-        }
+    }
+
+    // === ÔNG CHÚ NÓN LÁ FACELESS GRIN REVEAL (z = -257) ===
+    // Answering him even at Yang = 3 triggers immediate in-world head-raise revealing eyeless/noseless grin -> Instant Jumpscare!
+    if (this.nonLaRevealActive) {
+      lockMovement = true;
+      this.nonLaRevealTimer += dt;
+      const gx = world.roadGhostRig.group.position.x;
+      if (this.nonLaRevealTimer > 0.42) {
+        const approachT = Math.min(1, (this.nonLaRevealTimer - 0.42) / 0.8);
+        const targetX = THREE.MathUtils.lerp(
+          this._nonLaStartPos.x,
+          playerPos.x + (gx >= playerPos.x ? 0.52 : -0.52),
+          approachT * 0.72
+        );
+        const targetZ = THREE.MathUtils.lerp(this._nonLaStartPos.z, playerPos.z - 0.75, approachT * 0.72);
+        world.roadGhostRig.group.position.x = targetX;
+        world.roadGhostRig.group.position.z = targetZ;
       }
-      world.setMaDaSurge(
-        this.maDaActiveSide,
-        this.maDaActiveZ,
-        this.maDaRiseProgress,
-        this.maDaRiseProgress > 0.02
+      this._forcedLookVec.set(
+        world.roadGhostRig.group.position.x,
+        1.58,
+        world.roadGhostRig.group.position.z
       );
-
-      // General bridge stare down (away from broken railings) still shows eerie drowned reflection
-      if (onBridge && flashlightOn && cameraPitch < -0.48) {
-        world.canalFaceMesh.position.set(x < 0 ? -1.9 : 1.9, -0.5, z - 1.0);
-        this.canalStareTimer += dt;
-        canalMat.opacity = Math.min(0.84, this.canalStareTimer * 0.7);
-        this.trackingTear = Math.max(this.trackingTear, 0.3);
-        if (this.canalStareTimer > 1.75) {
-          this.canalStareTimer = 0;
-          doomTriggered = this.extinguishFlame('Đó không phải bóng mình...', audio, hud, 'ma_da_drag') ?? doomTriggered;
-        }
-      } else {
-        this.canalStareTimer = Math.max(0, this.canalStareTimer - dt * 1.8);
-        canalMat.opacity = Math.max(0, canalMat.opacity - dt * 1.4);
+      forcedLookTarget = this._forcedLookVec;
+      this.trackingTear = Math.max(this.trackingTear, 0.35 + this.nonLaRevealTimer * 0.42);
+      if (this.nonLaRevealTimer >= 1.25) {
+        doomTriggered = 'nonla_answer';
       }
+    } else if (z < -274 && world.roadGhostRig.group.visible) {
+      // Quietly vanishes behind you once you safely walk past without answering!
+      world.roadGhostRig.group.visible = false;
     }
 
     // === CHẶNG 4: BÃI MỘ MIỀN TÂY & DELAYED MOONRISE (z = -252 .. -360) ===
@@ -558,7 +637,7 @@ export class TricksterDirector {
       });
     }
 
-    if (!this.triggeredBridgeGhostWhisper && z < -255) {
+    if (!this.triggeredBridgeGhostWhisper && z < -255 && z > -272) {
       this.triggeredBridgeGhostWhisper = true;
       this.behindHauntTimer = 6.5;
       audio.playEerieWhisper(playerPos, forward, 1, true);
@@ -590,16 +669,17 @@ export class TricksterDirector {
       }
     }
 
+    // Miễu Ông Tà (-342): atmospheric cold draft & eerie whisper only (no unfair Yang Flame deduction just for looking!)
     const distMieu = Math.hypot(x - (world.mieuCenter.x - 0.8), z - world.mieuCenter.z);
     if (distMieu < 2.9) {
       this.mieuLingerTimer += dt;
-      this.trackingTear = Math.max(this.trackingTear, 0.25);
-      if (this.mieuLingerTimer > 2.0) {
-        this.mieuLingerTimer = 0;
+      this.trackingTear = Math.max(this.trackingTear, 0.22);
+      if (this.mieuLingerTimer > 2.2) {
+        this.mieuLingerTimer = -6.0;
         audio.playEerieWhisper(playerPos, forward, 1, false);
-        doomTriggered = this.extinguishFlame('Gió lạnh sau gáy...', audio, hud) ?? doomTriggered;
+        hud.showSubtitle('Gió lạnh thoảng qua trước Miễu Ông Tà...', 2.6, false);
       }
-    } else {
+    } else if (this.mieuLingerTimer > 0) {
       this.mieuLingerTimer = Math.max(0, this.mieuLingerTimer - dt);
     }
 
@@ -653,36 +733,54 @@ export class TricksterDirector {
       world.bananaRustlePos.set(999, 0, 999);
     }
 
-    // Lingering right next to a visible Ma Bụi Chuối while staring into the shaking clump triggers her bespoke scare!
-    let nearBananaGhost = false;
+    // Lingering right next to a visible Ma Bụi Chuối WHILE ACTUALLY FACING HER triggers immediate bespoke scare!
+    let staringAtBananaGhost = false;
     for (const bg of world.bananaGhosts) {
-      if (bg.group.visible && Math.hypot(x - bg.group.position.x, z - bg.group.position.z) < 4.2) {
-        nearBananaGhost = true;
-        break;
+      if (!bg.group.visible) continue;
+      const dx = bg.group.position.x - x;
+      const dz = bg.group.position.z - z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 4.4 && dist > 0.01) {
+        this._toGhostXZ.set(dx / dist, 0, dz / dist);
+        if (forward.dot(this._toGhostXZ) > 0.55) {
+          staringAtBananaGhost = true;
+          break;
+        }
       }
     }
-    if (nearBananaGhost && playerSpeed < 0.45) {
+    if (staringAtBananaGhost && playerSpeed < 0.55) {
       this.bananaStareTimer += dt;
-      this.trackingTear = Math.max(this.trackingTear, 0.35 + this.bananaStareTimer * 0.15);
+      this.trackingTear = Math.max(this.trackingTear, 0.35 + this.bananaStareTimer * 0.16);
       if (this.bananaStareTimer >= 3.0) {
         this.bananaStareTimer = 0;
         doomTriggered = 'banana_ghost';
       }
     } else {
-      this.bananaStareTimer = Math.max(0, this.bananaStareTimer - dt * 1.5);
+      this.bananaStareTimer = Math.max(0, this.bananaStareTimer - dt * 1.6);
     }
 
     let processionProgress = -1;
     let fogDensity = this.maGiauActive ? 0.084 : 0.055 + this.dread * 0.022;
 
-    if (this.choTruState === 'pending' && z < -428) {
+    // Progressive 3-stage Chó Tru howling warning from afar -> medium -> close crossing!
+    if (!this.triggeredChoTruFar && z < -404) {
+      this.triggeredChoTruFar = true;
+      audio.playDogHowl(new THREE.Vector3(-20, 1, -442), 0.25);
+      hud.showSubtitle('Đằng xa có tiếng chó tru dài...', 3.2, false);
+    }
+    if (!this.triggeredChoTruMid && z < -420) {
+      this.triggeredChoTruMid = true;
+      audio.playDogHowl(new THREE.Vector3(-12, 1, -442), 0.52);
+    }
+    if (this.choTruState === 'pending' && z < -430) {
       this.choTruState = 'active';
       this.choTruTimer = 0;
       this.choTruViolated = false;
+      this.choTruLookUpGrace = 0;
       audio.setNatureSilence(true);
-      audio.playDogHowl(new THREE.Vector3(-10, 1, -442));
-      audio.triggerPlayerStartle(0.8);
-      hud.showSubtitle('Ếch nhái im bặt hết rồi...', 2.8, true);
+      audio.playDogHowl(new THREE.Vector3(-8, 1, -442), 0.9);
+      audio.triggerPlayerStartle(0.82);
+      hud.showSubtitle('Ếch nhái im bặt... tiếng chó tru sát ngay trước mặt. Cúi mặt xuống đi chậm thôi!', 3.6, true);
     }
 
     if (this.choTruState === 'active') {
@@ -690,16 +788,38 @@ export class TricksterDirector {
       fogDensity = 0.095;
       processionProgress = THREE.MathUtils.clamp((this.choTruTimer - 1.2) / 9.2, 0, 1);
 
-      if (Math.abs(this.choTruTimer - 5.0) < dt) {
-        audio.playDogHowl(new THREE.Vector3(8, 1, -442));
+      // Slow cautious pace when keeping head lowered!
+      if (cameraPitch <= -0.35) {
+        speedMultiplier = 0.7;
       }
 
-      if (!this.choTruViolated && this.choTruTimer > 2.3 && this.choTruTimer < 9.5) {
-        const tooFast = playerSpeed > 1.85;
-        const shiningAtGhosts = flashlightOn && z < -430 && z > -450;
-        if (shiningAtGhosts || tooFast) {
+      if (Math.abs(this.choTruTimer - 5.0) < dt) {
+        audio.playDogHowl(new THREE.Vector3(8, 1, -442), 0.85);
+      }
+
+      // Chó Tru rules: NO phone flashlight, NO sprinting (slow/normal walk OK!), MUST keep head lowered (pitch <= -0.35).
+      // Lighter [G] IS ALLOWED (NOT blown out!). Any violation drops Yang Flames straight to 1!
+      if (!this.choTruViolated && this.choTruTimer > 1.8 && this.choTruTimer < 9.6 && z > -456) {
+        const sprinting = playerSpeed > 2.08;
+        const phoneBeamOn = flashlightOn;
+        if (cameraPitch > -0.35) {
+          this.choTruLookUpGrace += dt;
+        } else {
+          this.choTruLookUpGrace = Math.max(0, this.choTruLookUpGrace - dt * 2.0);
+        }
+        const lookedStraight = this.choTruLookUpGrace >= 0.85;
+
+        if (phoneBeamOn || sprinting || lookedStraight) {
           this.choTruViolated = true;
-          doomTriggered = this.extinguishFlame('Nó quay sang nhìn bạn...', audio, hud) ?? doomTriggered;
+          this.rulesBroken++;
+          this.yangFlames = Math.min(this.yangFlames, 1);
+          this.trackingTear = 0.95;
+          this.dread = Math.min(1, this.dread + 0.35);
+          cameraShake = Math.max(cameraShake, 0.72);
+          audio.playFlameExtinguish();
+          audio.triggerPlayerStartle(1.0);
+          hud.setRulesCorrupted(true);
+          hud.showSubtitle('Nó quay sang nhìn bạn... hơi lạnh thấu tận xương!', 3.4, true);
         }
       }
 
@@ -781,22 +901,13 @@ export class TricksterDirector {
       }
     }
 
-    // === MA GIẤU LOOP (ONLY TRIGGERED BY CEMETERY SHORTCUT TRAP OR EXTREME 38s IDLE!) ===
+    // === MA GIẤU LOOP (ONLY TRIGGERED BY ACTUALLY ENTERING THE CEMETERY SHORTCUT TRAP AT -295!) ===
     const inForbiddenPath =
       x <= world.forbiddenPathZone.maxX &&
       z >= world.forbiddenPathZone.minZ &&
       z <= world.forbiddenPathZone.maxZ;
 
-    const safeToPause =
-      inCafeSafeZone || phoneOpen || this.choTruState === 'active' || z < -660 || onBridge;
-    if (!safeToPause && playerSpeed < 0.2) {
-      this.idleTimer += dt;
-    } else {
-      this.idleTimer = Math.max(0, this.idleTimer - dt * 2.5);
-    }
-
-    if (this.maGiauCooldown <= 0 && (inForbiddenPath || this.idleTimer > 38.0)) {
-      this.idleTimer = 0;
+    if (this.maGiauCooldown <= 0 && inForbiddenPath) {
       this.maGiauActive = true;
       this.maGiauTimer = 15.0; // Max 15s clock interference so clock NEVER stays frozen permanently!
       this.maGiauCooldown = 45.0;
@@ -848,7 +959,7 @@ export class TricksterDirector {
       hud.pushMessage({
         id: 'real_house_hint',
         sender: 'Ngoại',
-        text: 'toi xom roi do con nho coi ky ban thien truoc san nha minh den vang am dung vo lon nha kia nghe con',
+        text: 'con ve gan toi xom chua nho coi ky ban thien truoc san nha minh den vang am dung vo lon nha kia nghe con',
         timeLabel: phoneClockText,
         isFake: false,
         signalLabel: '▮▮▯▯ 4G',
@@ -891,8 +1002,39 @@ export class TricksterDirector {
       x <= world.fakeHouse2Zone.maxX &&
       z >= world.fakeHouse2Zone.minZ &&
       z <= world.fakeHouse2Zone.maxZ;
-    if (inFake1 || inFake2) {
-      doomTriggered = 'fake_home';
+
+    // FAKE HOUSE GATE-SLAM TRAP:
+    // Step inside -> Gate slams shut "ĐÙNG!" trapping you inside -> Turn toward gate (or 2.5s) ->
+    // Hear "Đi vào nhà thôi con..." right behind your back -> Turn back toward house (or 3.0s) -> IMMEDIATE JUMPSCARE!
+    if (this.fakeHouseTrapState === 'idle' && (inFake1 || inFake2)) {
+      this.fakeHouseTrapState = 'gate_slammed';
+      this.fakeTrapHouseIdx = inFake1 ? 1 : 2;
+      this.fakeTrapTimer = 0;
+      const gateZ = inFake1 ? -600 : -638;
+      world.slamFakeHouseGate(this.fakeTrapHouseIdx);
+      audio.playIronGateSlam(new THREE.Vector3(2.9, 1.2, gateZ));
+      audio.triggerPlayerStartle(0.95);
+      audio.setNatureSilence(true);
+      cameraShake = Math.max(cameraShake, 0.85);
+      this.trackingTear = Math.max(this.trackingTear, 0.55);
+      hud.showSubtitle('Cánh cổng sắt sau lưng vừa sập mạnh!', 2.2, true);
+    } else if (this.fakeHouseTrapState === 'gate_slammed') {
+      this.fakeTrapTimer += dt;
+      if (forward.x < -0.55 || this.fakeTrapTimer >= 2.5) {
+        this.fakeHouseTrapState = 'beckoned';
+        this.fakeTrapTimer = 0;
+        const behindX = Math.min(8.2, Math.max(x + 1.55, 5.4));
+        world.moveFakeGrandmaBehind(this.fakeTrapHouseIdx, behindX, z, playerPos);
+        audio.playEerieWhisper(playerPos, forward, 1, true);
+        audio.triggerPlayerStartle(0.9);
+        hud.showSubtitle('"Đi vào nhà thôi con..."', 3.0, true);
+      }
+    } else if (this.fakeHouseTrapState === 'beckoned') {
+      this.fakeTrapTimer += dt;
+      this.trackingTear = Math.max(this.trackingTear, 0.42 + this.fakeTrapTimer * 0.16);
+      if ((this.fakeTrapTimer >= 0.25 && forward.x > 0.45) || this.fakeTrapTimer >= 3.0) {
+        doomTriggered = 'fake_home';
+      }
     }
 
     if (!this.triggeredFakeHouse1Taunt && z < -612) {
@@ -966,6 +1108,7 @@ export class TricksterDirector {
           };
           break;
         }
+        if (item.id === 'fake_house_1_enter' && this.fakeHouseTrapState !== 'idle') continue;
         if (item.id === 'true_front_door_open' && (!inTrueYard || this.trueFrontDoorOpened)) continue;
         if (item.id === 'true_front_door_latch' && (!inTrueInterior || !this.trueFrontDoorOpened)) continue;
 
@@ -981,7 +1124,17 @@ export class TricksterDirector {
             if (d) this.queuedDoom = d;
           } else if (item.id === 'fake_house_1_enter') {
             item.consumed = true;
-            this.queuedDoom = 'fake_home';
+            if (playerPos.x < 4.1) playerPos.x = 4.15;
+            if (this.fakeHouseTrapState === 'idle') {
+              this.fakeHouseTrapState = 'gate_slammed';
+              this.fakeTrapHouseIdx = 1;
+              this.fakeTrapTimer = 0;
+              world.slamFakeHouseGate(1);
+              audio.playIronGateSlam(new THREE.Vector3(2.9, 1.2, -600));
+              audio.triggerPlayerStartle(0.95);
+              audio.setNatureSilence(true);
+              hud.showSubtitle('Cánh cổng sắt sau lưng vừa sập mạnh!', 2.2, true);
+            }
           } else if (item.id === 'true_gate_open') {
             this.trueGateOpened = true;
             world.openTrueGate();
@@ -1011,21 +1164,54 @@ export class TricksterDirector {
         this.answeredCallsCount++;
         audio.playEerieWhisper(playerPos, forward, 1, false);
         if (this.answeredCallsCount >= 2 || this.yangFlames <= 1) {
-          this.queuedDoom = 'answered_call';
+          this.queuedDoom = 'answered_zalo_call';
         } else {
-          const d = this.extinguishFlame('Đầu dây bên kia chỉ toàn tiếng thở...', audio, hud, 'answered_call');
+          const d = this.extinguishFlame('Đầu dây bên kia chỉ toàn tiếng thở...', audio, hud, 'answered_zalo_call');
           if (d) this.queuedDoom = d;
         }
       };
     }
 
-    if (!activePromptLabel && this.baitCallTimer > 0 && this.baitCallPromptText) {
+    // Ông Chú Nón Lá prompt stays available while close to him at z = -257 (answering ALWAYS triggers faceless reveal -> instant kill!)
+    const nearNonLa =
+      !this.nonLaRevealActive &&
+      world.roadGhostRig.group.visible &&
+      Math.hypot(x - world.roadGhostRig.group.position.x, z - world.roadGhostRig.group.position.z) < 4.8;
+    if (!activePromptLabel && nearNonLa) {
+      activePromptLabel = '[E] Chỉ đường: "Dạ chú đi hướng này..."';
+      activePromptBait = true;
+      activePromptAction = () => {
+        this.baitCallTimer = 0;
+        this.nonLaRevealActive = true;
+        this.nonLaRevealTimer = 0;
+        this._nonLaStartPos.copy(world.roadGhostRig.group.position);
+        world.roadGhostRig.playClip('LookUpGrin', { loopOnce: true, forceRestart: true });
+        audio.setNatureSilence(true);
+        audio.playNonLaRevealLaugh(world.roadGhostRig.group.position);
+        audio.triggerPlayerStartle(1.0);
+        hud.showSubtitle('"...Cảm ơn con..."', 1.4, true);
+      };
+    }
+
+    if (!activePromptLabel && !this.nonLaRevealActive && this.baitCallTimer > 0 && this.baitCallPromptText) {
       activePromptLabel = this.baitCallPromptText;
       activePromptBait = true;
       const isBananaBait = this.baitCallIsBanana;
+      const isNonLaPrompt = this.baitCallPromptText.includes('Chỉ đường');
       activePromptAction = () => {
         this.baitCallTimer = 0;
         this.baitCallIsBanana = false;
+        if (isNonLaPrompt && world.roadGhostRig.group.visible) {
+          this.nonLaRevealActive = true;
+          this.nonLaRevealTimer = 0;
+          this._nonLaStartPos.copy(world.roadGhostRig.group.position);
+          world.roadGhostRig.playClip('LookUpGrin', { loopOnce: true, forceRestart: true });
+          audio.setNatureSilence(true);
+          audio.playNonLaRevealLaugh(world.roadGhostRig.group.position);
+          audio.triggerPlayerStartle(1.0);
+          hud.showSubtitle('"...Cảm ơn con..."', 1.4, true);
+          return;
+        }
         this.answeredCallsCount++;
         if (isBananaBait) {
           audio.playBananaSobbing(playerPos);
@@ -1095,9 +1281,9 @@ export class TricksterDirector {
           considerSpirit(cx, -0.3, czm, 9.5, 0.78, 0.78);
         }
       }
-      if (this.maDaStartled || this.maDaRailStareTimer > 0.35) {
-        uncleanProximity = Math.max(uncleanProximity, this.maDaStartled ? 1.0 : 0.65);
-        if (this.maDaStartled) {
+      if (this.maDaBrokenRailSurging || this.maDaRailStareTimer > 0.35 || this.bridgeHoleSnared) {
+        uncleanProximity = Math.max(uncleanProximity, this.maDaBrokenRailSurging || this.bridgeHoleSnared ? 1.0 : 0.65);
+        if (this.maDaBrokenRailSurging) {
           bestSpiritScore = 1.0;
           this._spiritHint.worldPos.set(this.maDaActiveSide * 1.48, 0.3, this.maDaActiveZ);
           this._spiritHint.active = true;
@@ -1129,14 +1315,10 @@ export class TricksterDirector {
           considerSpirit(bg.group.position.x, 1.2, bg.group.position.z, 17, 0.96, 0.68);
         }
       }
-      // 5. Chó Tru crossing procession (cold supernatural draft extinguishes open flame!)
+      // 5. Chó Tru crossing procession (lighter STAYS LIT — bends strongly & turns cold spectral blue!)
       if (this.choTruState === 'active') {
         uncleanProximity = Math.max(uncleanProximity, 0.9);
-        considerSpirit(0, 1.2, -442, 24, 1.0, 0.8);
-        if (processionProgress > 0.08 && !this.choTruGustSent) {
-          this.choTruGustSent = true;
-          gustBlowOut = true;
-        }
+        considerSpirit(0, 1.2, -442, 24, 1.0, 0.85);
       }
       // 6. Fake House shadowless figures (turns flame spectral blue, while True House at -674 stays warm!)
       const dFake1 = Math.hypot(x - world.fakeHouse1Grandma.group.position.x, z - world.fakeHouse1Grandma.group.position.z);
@@ -1184,7 +1366,12 @@ export class TricksterDirector {
       signalBars,
       incomingFakeCall: this.fakeRingState === 'ringing',
       doomTriggered,
+      doomContextSide,
       trueEndingTriggered,
+      lockMovement,
+      speedMultiplier,
+      eyeHeightOffset,
+      forcedLookTarget,
       activePromptLabel,
       activePromptBait,
       activePromptAction,

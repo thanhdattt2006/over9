@@ -4,9 +4,14 @@ export type DoomReason =
   | 'fake_home'
   | 'turned_back'
   | 'answered_call'
+  | 'answered_zalo_call'
   | 'zero_flames'
   | 'knock_bait'
   | 'ma_da_drag'
+  | 'ma_da_hole'
+  | 'ma_da_broken_rail'
+  | 'ma_da_rail_break'
+  | 'nonla_answer'
   | 'banana_ghost'
   | 'total_darkness';
 
@@ -15,6 +20,7 @@ export type JumpscareArchetype =
   | 'fake_grandma'
   | 'banana_ghost'
   | 'nonla'
+  | 'nonla_faceless'
   | 'ma_giau'
   | 'darkness_lure';
 

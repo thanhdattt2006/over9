@@ -117,9 +117,14 @@ export interface SouthernWorld {
   resetAllLamps: () => void;
   setMoonVisibility: (v: number) => void;
   setMaDaSurge: (side: -1 | 1, z: number, riseProgress: number, visible: boolean) => void;
+  triggerBridgeRailSnap: (side: -1 | 1, z: number, progress: number, visible: boolean) => void;
   triggerCoconutDrop: (index: number, landX: number, landZ: number) => void;
   resetDynamicProps: () => void;
+  resetRoadGhost: () => void;
   corruptMilestoneSign: (corrupted: boolean) => void;
+  slamFakeHouseGate: (houseIndex: 1 | 2) => void;
+  resetFakeHouseGates: () => void;
+  moveFakeGrandmaBehind: (houseIndex: 1 | 2, worldX: number, worldZ: number, cameraPos: THREE.Vector3) => void;
   openTrueGate: () => void;
   closeTrueGate: () => void;
   openTrueFrontDoor: () => void;
@@ -1197,13 +1202,18 @@ transformed.z += breeze * 0.45 * swayMask;`
   }
   root.add(hyacinthInst);
 
-  // Individual slightly uneven rustic wooden bridge planks (InstancedMesh = 1 draw call!) leaving 2 jagged cracked holes!
+  // Individual slightly uneven rustic wooden bridge planks (InstancedMesh = 1 draw call!) leaving 2 clean separated cracked holes!
+  // Separated Z layout (ZERO overlap with broken railings!):
+  //   - Crack #1 (right hole) : -219.5 .. -221.7
+  //   - Broken Rail #1 (left) : -226.5 .. -231.5
+  //   - Crack #2 (left hole)  : -235.0 .. -237.2
+  //   - Broken Rail #2 (right): -242.0 .. -247.0
   const bridgeGroup = new THREE.Group();
   const plankGeo = new THREE.BoxGeometry(2.38, 0.11, 0.56);
   const plankList: Array<{ x: number; y: number; z: number; sx: number; rotX: number; rotZ: number }> = [];
   for (let pz = -212.3; pz >= -251.7; pz -= 0.62) {
-    const inCrack1 = pz <= -223.0 && pz >= -225.2;
-    const inCrack2 = pz <= -239.9 && pz >= -242.1;
+    const inCrack1 = pz <= -219.5 && pz >= -221.7;
+    const inCrack2 = pz <= -235.0 && pz >= -237.2;
     if (inCrack1) {
       // Only LEFT half intact; right half snapped open into black canal!
       plankList.push({ x: -0.62, y: -0.02, z: pz, sx: 0.48, rotX: (nextRand() - 0.5) * 0.03, rotZ: -0.02 });
@@ -1238,18 +1248,18 @@ transformed.z += breeze * 0.45 * swayMask;`
     bridgeGroup.add(stringer);
   }
 
-  // Jagged snapped boards hanging down into the black canal at Crack #1 and Crack #2!
+  // Jagged snapped boards hanging down into the black canal at Crack #1 (-219.5..-221.7) and Crack #2 (-235.0..-237.2)!
   const snappedPlank1 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.56), woodMat);
-  snappedPlank1.position.set(0.58, -0.26, -223.7);
+  snappedPlank1.position.set(0.58, -0.26, -220.1);
   snappedPlank1.rotation.set(0.52, 0.14, -0.34);
   const snappedPlank1b = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.09, 0.52), woodMat);
-  snappedPlank1b.position.set(0.66, -0.32, -224.8);
+  snappedPlank1b.position.set(0.66, -0.32, -221.2);
   snappedPlank1b.rotation.set(-0.46, -0.1, -0.4);
   const snappedPlank2 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.56), woodMat);
-  snappedPlank2.position.set(-0.58, -0.26, -240.6);
+  snappedPlank2.position.set(-0.58, -0.26, -235.6);
   snappedPlank2.rotation.set(-0.5, -0.16, 0.34);
   const snappedPlank2b = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.09, 0.52), woodMat);
-  snappedPlank2b.position.set(-0.66, -0.32, -241.7);
+  snappedPlank2b.position.set(-0.66, -0.32, -236.7);
   snappedPlank2b.rotation.set(0.42, 0.12, 0.38);
   bridgeGroup.add(snappedPlank1, snappedPlank1b, snappedPlank2, snappedPlank2b);
 
@@ -1257,8 +1267,8 @@ transformed.z += breeze * 0.45 * swayMask;`
   for (let bz = -212; bz >= -252; bz -= 4.0) {
     for (const side of [-1.08, 1.08]) {
       // Shorten pilings to broken jagged stumps inside the 2 missing railing gaps!
-      const isLeftGap = side < 0 && bz < -226.5 && bz > -231.5;
-      const isRightGap = side > 0 && bz < -238.5 && bz > -243.5;
+      const isLeftGap = side < 0 && bz <= -226.5 && bz >= -231.5;
+      const isRightGap = side > 0 && bz <= -242.0 && bz >= -247.0;
       const pHeight = isLeftGap || isRightGap ? 1.15 : 2.15;
       const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, pHeight, 6), woodMat);
       piling.position.set(side, isLeftGap || isRightGap ? -0.52 : -0.18, bz);
@@ -1270,7 +1280,7 @@ transformed.z += breeze * 0.45 * swayMask;`
     bridgeGroup.add(crossBeam);
   }
 
-  // Segmented wooden railings WITH 2 VISIBLE BROKEN GAPS (Left: -226..-231, Right: -238..-243)!
+  // Segmented wooden railings WITH 2 VISIBLE BROKEN GAPS (Left: -226.5..-231.5, Right: -242.0..-247.0)!
   const addRailSegment = (side: -1 | 1, zStart: number, zEnd: number): void => {
     const len = Math.abs(zEnd - zStart);
     const zMid = (zStart + zEnd) / 2;
@@ -1280,22 +1290,33 @@ transformed.z += breeze * 0.45 * swayMask;`
     midRail.position.set(side * 1.08, 0.45, zMid);
     bridgeGroup.add(topRail, midRail);
   };
-  // Left side railings: -212..-226 [BROKEN GAP -226..-231] -231..-252
-  addRailSegment(-1, -212, -226);
-  addRailSegment(-1, -231, -252);
-  // Splintered dangling broken rail piece at left gap
+  // Left side railings: -212..-226.5 [BROKEN GAP -226.5..-231.5] -231.5..-252
+  addRailSegment(-1, -212, -226.5);
+  addRailSegment(-1, -231.5, -252);
   const brokenRailL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.4), woodMat);
-  brokenRailL.position.set(-1.12, 0.56, -226.4);
+  brokenRailL.position.set(-1.12, 0.56, -226.8);
   brokenRailL.rotation.set(0.42, 0, 0.18);
   bridgeGroup.add(brokenRailL);
 
-  // Right side railings: -212..-238 [BROKEN GAP -238..-243] -243..-252
-  addRailSegment(1, -212, -238);
-  addRailSegment(1, -243, -252);
+  // Right side railings: -212..-242.0 [BROKEN GAP -242.0..-247.0] -247.0..-252
+  addRailSegment(1, -212, -242.0);
+  addRailSegment(1, -247.0, -252);
   const brokenRailR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.4), woodMat);
-  brokenRailR.position.set(1.12, 0.54, -238.4);
+  brokenRailR.position.set(1.12, 0.54, -242.4);
   brokenRailR.rotation.set(0.38, 0, -0.2);
   bridgeGroup.add(brokenRailR);
+
+  // Dynamic snapping railing assembly for Ma Da intact-rail collapse POV (Yang Flame = 1!)
+  const breakingRailGroup = new THREE.Group();
+  const snapBarTop = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 2.2), woodMat);
+  snapBarTop.position.set(0, 0.85, 0);
+  const snapBarMid = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 2.1), woodMat);
+  snapBarMid.position.set(0, 0.45, 0);
+  const snapPost = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.1, 6), woodMat);
+  snapPost.position.set(0, 0.42, 0.55);
+  breakingRailGroup.add(snapBarTop, snapBarMid, snapPost);
+  breakingRailGroup.visible = false;
+  bridgeGroup.add(breakingRailGroup);
 
   root.add(bridgeGroup);
 
@@ -1305,12 +1326,12 @@ transformed.z += breeze * 0.45 * swayMask;`
 
   const bridgeZone = { minX: -1.4, maxX: 1.4, minZ: -251.5, maxZ: -212.5 };
   const bridgeCrackZones: BridgeHazardZone[] = [
-    { id: 'crack_1_right', minX: 0.04, maxX: 1.15, minZ: -225.3, maxZ: -222.8, side: 1 },
-    { id: 'crack_2_left', minX: -1.15, maxX: -0.04, minZ: -242.2, maxZ: -239.7, side: -1 },
+    { id: 'crack_1_right', minX: 0.08, maxX: 1.15, minZ: -221.7, maxZ: -219.5, side: 1 },
+    { id: 'crack_2_left', minX: -1.15, maxX: -0.08, minZ: -237.2, maxZ: -235.0, side: -1 },
   ];
   const brokenRailZones: BridgeHazardZone[] = [
-    { id: 'broken_rail_left', minX: -1.15, maxX: -0.42, minZ: -231.5, maxZ: -225.5, side: -1 },
-    { id: 'broken_rail_right', minX: 0.42, maxX: 1.15, minZ: -243.5, maxZ: -237.5, side: 1 },
+    { id: 'broken_rail_left', minX: -1.15, maxX: -0.35, minZ: -231.5, maxZ: -226.5, side: -1 },
+    { id: 'broken_rail_right', minX: 0.35, maxX: 1.15, minZ: -247.0, maxZ: -242.0, side: 1 },
   ];
 
   // Submerged drowned face (Stage 1 eerie reflection before Ma Da surges up!)
@@ -1366,7 +1387,7 @@ transformed.z += breeze * 0.45 * swayMask;`
   const roadGhostRig = createApparitionRig(assets, textures, 'nonla', {
     height: 1.84,
     hoverHeight: 0.04,
-    defaultClip: 'Idle',
+    defaultClip: 'BowIdle',
   });
   roadGhostRig.group.position.set(1.55, 0, -257);
   root.add(roadGhostRig.group);
@@ -1817,10 +1838,19 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   fakeHouse1Grandma.group.position.set(6.2, 0.02, f1Z - 0.2);
   root.add(fakeHouse1Grandma.group);
 
+  const fakeGate1Collider: BoxCollider = {
+    id: 'fake_gate_1_barrier',
+    minX: 2.6,
+    maxX: 3.3,
+    minZ: f1Z - 2.35,
+    maxZ: f1Z + 2.35,
+    solid: false,
+  };
+  colliders.push(fakeGate1Collider);
   colliders.push({ id: 'f1_back', minX: 8.6, maxX: 14, minZ: f1Z - 7.1, maxZ: f1Z + 7.1, solid: true });
   colliders.push({ id: 'f1_n', minX: 2.9, maxX: 12, minZ: f1Z - 7.4, maxZ: f1Z - 6.8, solid: true });
   colliders.push({ id: 'f1_s', minX: 2.9, maxX: 12, minZ: f1Z + 6.8, maxZ: f1Z + 7.4, solid: true });
-  const fakeHouse1Zone = { minX: 3.6, maxX: 9.0, minZ: f1Z - 6.6, maxZ: f1Z + 6.6 };
+  const fakeHouse1Zone = { minX: 3.75, maxX: 9.0, minZ: f1Z - 6.6, maxZ: f1Z + 6.6 };
 
   interactables.push({
     id: 'fake_house_1_enter',
@@ -1866,18 +1896,28 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     active: true,
   });
 
-  const fakeHouse2Ghost = createApparitionRig(assets, textures, 'nonla', {
-    height: 1.78,
-    hoverHeight: 0.04,
-    defaultClip: 'Idle',
+  // Both Fake House #1 & #2 feature the impostor Grandma matching "Đi vào nhà thôi con..."
+  const fakeHouse2Ghost = createApparitionRig(assets, textures, 'baba', {
+    height: 1.66,
+    hoverHeight: 0.02,
+    defaultClip: 'Wave',
   });
-  fakeHouse2Ghost.group.position.set(7.6, 0.02, f2Z + 1.8);
+  fakeHouse2Ghost.group.position.set(7.7, 0.02, f2Z + 0.9);
   root.add(fakeHouse2Ghost.group);
 
+  const fakeGate2Collider: BoxCollider = {
+    id: 'fake_gate_2_barrier',
+    minX: 2.6,
+    maxX: 3.3,
+    minZ: f2Z - 2.35,
+    maxZ: f2Z + 2.35,
+    solid: false,
+  };
+  colliders.push(fakeGate2Collider);
   colliders.push({ id: 'f2_back', minX: 8.6, maxX: 14, minZ: f2Z - 7.1, maxZ: f2Z + 7.1, solid: true });
   colliders.push({ id: 'f2_n', minX: 2.9, maxX: 12, minZ: f2Z - 7.4, maxZ: f2Z - 6.8, solid: true });
   colliders.push({ id: 'f2_s', minX: 2.9, maxX: 12, minZ: f2Z + 6.8, maxZ: f2Z + 7.4, solid: true });
-  const fakeHouse2Zone = { minX: 3.6, maxX: 9.0, minZ: f2Z - 6.6, maxZ: f2Z + 6.6 };
+  const fakeHouse2Zone = { minX: 3.75, maxX: 9.0, minZ: f2Z - 6.6, maxZ: f2Z + 6.6 };
 
   // --- HOUSE #6: TRUE GRANDMA HOUSE (Right, z = -674): WALKABLE PORCH & WARM LIVING ROOM! ---
   const trueYard = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.44, 14.6), tileMat);
@@ -2230,6 +2270,52 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     maDaGroup.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
   };
 
+  const triggerBridgeRailSnap = (side: -1 | 1, z: number, progress: number, visible: boolean): void => {
+    breakingRailGroup.visible = visible;
+    if (!visible) return;
+    const p = THREE.MathUtils.clamp(progress, 0, 1);
+    const ease = p * p;
+    breakingRailGroup.position.set(side * (1.08 + ease * 1.45), -ease * 1.65, z);
+    breakingRailGroup.rotation.set(ease * 0.42, side * ease * 0.35, -side * ease * 1.48);
+  };
+
+  const resetRoadGhost = (): void => {
+    roadGhostRig.group.visible = true;
+    roadGhostRig.group.position.set(1.55, 0, -257);
+    roadGhostRig.playClip('BowIdle', { forceRestart: true });
+  };
+
+  const slamFakeHouseGate = (houseIndex: 1 | 2): void => {
+    if (houseIndex === 1) {
+      fakeGate1Pivot.rotation.y = 0;
+      fakeGate1Collider.solid = true;
+    } else {
+      fakeGate2Pivot.rotation.y = 0;
+      fakeGate2Collider.solid = true;
+    }
+  };
+
+  const resetFakeHouseGates = (): void => {
+    fakeGate1Pivot.rotation.y = -Math.PI * 0.44;
+    fakeGate1Collider.solid = false;
+    fakeGate2Pivot.rotation.y = -0.4;
+    fakeGate2Collider.solid = false;
+    fakeHouse1Grandma.group.position.set(6.2, 0.02, f1Z - 0.2);
+    fakeHouse2Ghost.group.position.set(7.7, 0.02, f2Z + 0.9);
+  };
+
+  const moveFakeGrandmaBehind = (
+    houseIndex: 1 | 2,
+    worldX: number,
+    worldZ: number,
+    cameraPos: THREE.Vector3
+  ): void => {
+    const rig = houseIndex === 1 ? fakeHouse1Grandma : fakeHouse2Ghost;
+    rig.group.visible = true;
+    rig.group.position.set(worldX, 0.02, worldZ);
+    rig.faceCameraY(cameraPos);
+  };
+
   const triggerCoconutDrop = (index: number, landX: number, landZ: number): void => {
     const fc = fallingCoconuts[index];
     if (!fc || fc.state !== 'ready') return;
@@ -2245,6 +2331,9 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   const resetDynamicProps = (): void => {
     setMoonVisibility(0);
     setMaDaSurge(-1, -228, 0, false);
+    triggerBridgeRailSnap(-1, -220, 0, false);
+    resetRoadGhost();
+    resetFakeHouseGates();
     setDarknessLure(false);
     bananaRustlePos.set(999, 0, 999);
     for (const bg of bananaGhosts) bg.group.visible = false;
@@ -2610,9 +2699,14 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     resetAllLamps,
     setMoonVisibility,
     setMaDaSurge,
+    triggerBridgeRailSnap,
     triggerCoconutDrop,
     resetDynamicProps,
+    resetRoadGhost,
     corruptMilestoneSign,
+    slamFakeHouseGate,
+    resetFakeHouseGates,
+    moveFakeGrandmaBehind,
     openTrueGate,
     closeTrueGate,
     openTrueFrontDoor,

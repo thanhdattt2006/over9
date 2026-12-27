@@ -8,9 +8,9 @@ import type { AssetManager } from '../assets/assetManager';
 
 type SequenceStage =
   | 'idle'
-  | 'beat1_normal_walk'
-  | 'beat2_false_safety'
-  | 'beat3_micro_hush'
+  | 'exception_short_walk'
+  | 'micro_hush'
+  | 'beat4_rail_break'
   | 'beat4_strike'
   | 'beat4_pov_capture'
   | 'done';
@@ -29,29 +29,28 @@ export interface JumpscareVisualOutput {
 }
 
 /**
- * Pure Human First-Person POV Delayed Jumpscare & Capture Director (v7):
- * - ZERO red phone warning, ZERO frozen red clock, ZERO movement lock before the strike!
- *   Player genuinely keeps walking normally thinking they survived -> THEN gets blindsided!
- * - ZERO camcorder TV static snow or dropped-phone footage!
- *   Replaces aftermath with 5 bespoke visceral Human-POV Capture sequences:
- *     1. ma_da        : Physically dragged OFF bridge DOWN through canal water looking up as planks vanish!
- *     2. fake_grandma : Knocked backward onto dark courtyard tiles as iron gate slams & cackle closes overhead!
- *     3. banana_ghost : Pulled low & dragged sideways deep into the rustling banana thicket looking up at torn leaves!
- *     4. nonla        : Spun 180° & slammed onto wet dirt embankment staring up at towering nón lá silhouette!
- *     5. ma_giau      : Dizzy staggering collapse into dense fog surrounded by circling shadows!
+ * Pure Human First-Person POV Jumpscare & Capture Director (v10 — Immediate-First Horror Matrix):
+ * - Direct physical/confrontational threats STRIKE IMMEDIATELY (0s delay, ZERO immersion-breaking teleport!):
+ *     ma_da_hole, ma_da_broken_rail, ma_da_rail_break (with visceral 0.38s wooden rail-snap POV!),
+ *     nonla_answer (faceless grin), fake_home (after gate-slam & turn/3s), banana_ghost, knock_bait, total_darkness (0.5s hush).
+ * - Only 3 indirect supernatural curses use a tense 3.5s short quiet walk (ZERO fake omniscient Zalo replies!):
+ *     turned_back, answered_call / answered_zalo_call, zero_flames.
  */
 export class DelayedJumpscareDirector {
   private stage: SequenceStage = 'idle';
   private reason: DoomReason = 'zero_flames';
   private archetype: JumpscareArchetype = 'ma_giau';
+  private contextSide: -1 | 1 = -1;
   private stageTimer = 0;
-  private beat3HoldDuration = 0.95;
+  private hushDuration = 0.5;
   private strikeStartYaw = 0;
   private strikeStartPitch = 0;
   private captureStartPos = new THREE.Vector3();
   private captureStartYaw = 0;
   private strikeTriggered = false;
   private captureTriggered = false;
+  private railBreakStarted = false;
+  private exceptionFootstepsPlayed = false;
   private readonly videoEl: HTMLVideoElement;
   private customStrikeVideoUrl: string | null = null;
 
@@ -74,12 +73,17 @@ export class DelayedJumpscareDirector {
       case 'zero_flames':
         return 'lost_loop';
       case 'ma_da_drag':
+      case 'ma_da_hole':
+      case 'ma_da_broken_rail':
+      case 'ma_da_rail_break':
         return 'ma_da_canal';
       case 'banana_ghost':
         return 'banana_grove';
       case 'total_darkness':
         return 'darkness_lost';
+      case 'nonla_answer':
       case 'answered_call':
+      case 'answered_zalo_call':
       case 'turned_back':
       case 'knock_bait':
         return 'answered_call';
@@ -89,11 +93,17 @@ export class DelayedJumpscareDirector {
   private resolveArchetype(reason: DoomReason): JumpscareArchetype {
     switch (reason) {
       case 'ma_da_drag':
+      case 'ma_da_hole':
+      case 'ma_da_broken_rail':
+      case 'ma_da_rail_break':
         return 'ma_da';
       case 'fake_home':
+      case 'answered_zalo_call':
         return 'fake_grandma';
       case 'banana_ghost':
         return 'banana_ghost';
+      case 'nonla_answer':
+        return 'nonla_faceless';
       case 'turned_back':
       case 'answered_call':
       case 'knock_bait':
@@ -104,6 +114,15 @@ export class DelayedJumpscareDirector {
       default:
         return 'ma_giau';
     }
+  }
+
+  private isShortException(reason: DoomReason): boolean {
+    return (
+      reason === 'turned_back' ||
+      reason === 'answered_call' ||
+      reason === 'answered_zalo_call' ||
+      reason === 'zero_flames'
+    );
   }
 
   private stopVideo(): void {
@@ -118,41 +137,66 @@ export class DelayedJumpscareDirector {
     this.stageTimer = 0;
     this.strikeTriggered = false;
     this.captureTriggered = false;
+    this.railBreakStarted = false;
+    this.exceptionFootstepsPlayed = false;
     strikeRig.group.visible = false;
     world.epilogueSilhouette.group.visible = false;
+    world.triggerBridgeRailSnap(-1, -220, 0, false);
     world.setFakeHouseBlackout(false);
     this.stopVideo();
   }
 
   public start(
     reason: DoomReason,
-    _camera: THREE.PerspectiveCamera,
+    camera: THREE.PerspectiveCamera,
     audio: VHSSpatialAudioEngine,
-    hud: PhoneHUD
+    hud: PhoneHUD,
+    contextSide: -1 | 1 = -1
   ): void {
     this.reason = reason;
     this.archetype = this.resolveArchetype(reason);
-    this.stage = 'beat1_normal_walk';
+    this.contextSide = contextSide;
     this.stageTimer = 0;
     this.strikeTriggered = false;
     this.captureTriggered = false;
-    this.beat3HoldDuration = 0.65 + Math.random() * 0.75;
+    this.railBreakStarted = false;
+    this.exceptionFootstepsPlayed = false;
+    this.captureStartPos.copy(camera.position);
+    this.strikeStartYaw = camera.rotation.y;
+    this.strikeStartPitch = camera.rotation.x;
+    hud.setPrompt('');
 
-    // BEAT 1: Sudden natural calm — scary cues vanish, normal rural night returns ("Whew, I'm fine!")
-    // For total_darkness (Ma Dắt Đường), player already wandered 6s in pitch blackness — jump straight to Beat 3 hush!
-    if (reason === 'total_darkness') {
-      this.stage = 'beat3_micro_hush';
-      this.beat3HoldDuration = 0.75;
+    if (reason === 'ma_da_rail_break') {
+      // Immediate intact-rail snap POV: yanks camera sideways through breaking wooden railing into the canal!
+      this.stage = 'beat4_rail_break';
       audio.setNatureSilence(true);
-      audio.setSubBassPressure(0.22);
-      hud.setPrompt('');
+      audio.playWoodRailBreak(camera.position);
+      audio.triggerPlayerStartle(1.0);
       return;
     }
 
-    audio.silenceAllHorror();
+    if (reason === 'total_darkness') {
+      // 0.5s eerie hush after 6s wandering pitch-dark -> immediate darkness_lure strike!
+      this.stage = 'micro_hush';
+      this.hushDuration = 0.5;
+      audio.setNatureSilence(true);
+      audio.setSubBassPressure(0.24);
+      return;
+    }
+
+    if (this.isShortException(reason)) {
+      // Only 3 indirect curses get a tense 3.5s quiet walk (NO fake omniscient Zalo replies!)
+      this.stage = 'exception_short_walk';
+      audio.silenceAllHorror();
+      audio.setSubBassPressure(0.08);
+      audio.setNatureSilence(true);
+      return;
+    }
+
+    // All direct physical/confrontation threats STRIKE IMMEDIATELY (0s delay!)
+    this.stage = 'beat4_strike';
+    audio.setNatureSilence(true);
     audio.setSubBassPressure(0);
-    audio.setNatureSilence(false);
-    hud.setPrompt('');
   }
 
   public update(
@@ -182,32 +226,25 @@ export class DelayedJumpscareDirector {
     if (this.stage === 'idle' || this.stage === 'done') return out;
     this.stageTimer += dt;
 
-    // === BEAT 1: COMPLETELY NORMAL WALKING (0 -> 2.3s) — ZERO RED PHONE, ZERO WARNING ===
-    if (this.stage === 'beat1_normal_walk') {
-      out.dreadOverride = 0.08;
-      if (this.stageTimer >= 2.3) {
-        this.stage = 'beat2_false_safety';
-        this.stageTimer = 0;
-        this.enterBeat2FalseSafety(hud, audio, world);
-      }
-      return out;
-    }
+    // === SHORT EXCEPTION WALK (3.5s — ONLY turned_back, answered_call/zalo, zero_flames; ZERO fake Zalo replies!) ===
+    if (this.stage === 'exception_short_walk') {
+      out.dreadOverride = THREE.MathUtils.lerp(0.22, 0.72, Math.min(1, this.stageTimer / 3.5));
+      out.trackingTear = this.stageTimer > 2.4 ? (this.stageTimer - 2.4) * 0.45 : 0.04;
 
-    // === BEAT 2: FALSE SAFETY — PLAYER KEEPS WALKING NORMALLY (2.3s -> 6.1s) ===
-    if (this.stage === 'beat2_false_safety') {
-      out.dreadOverride = 0.06;
-      if (this.stageTimer >= 3.8) {
-        this.stage = 'beat3_micro_hush';
-        this.stageTimer = 0;
-        this.enterBeat3MicroHush(camera, audio, world);
+      if (!this.exceptionFootstepsPlayed && this.stageTimer >= 1.85) {
+        this.exceptionFootstepsPlayed = true;
+        audio.restoreHorrorBus();
+        audio.setSubBassPressure(0.22);
+        const fwd = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
+        if (this.reason === 'zero_flames') {
+          audio.playEerieWhisper(camera.position, fwd, -1, false);
+        } else {
+          audio.playSlipperChaseBehind(camera.position, fwd);
+          audio.playEerieWhisper(camera.position, fwd, 1, false);
+        }
       }
-      return out;
-    }
 
-    // === BEAT 3: SPLIT-SECOND DEAD HUSH (0.65s..1.4s) — STILL UNLOCKED, NO RED CLOCK GIVEAWAY! ===
-    if (this.stage === 'beat3_micro_hush') {
-      out.dreadOverride = 0.22;
-      if (this.stageTimer >= this.beat3HoldDuration) {
+      if (this.stageTimer >= 3.5) {
         this.stage = 'beat4_strike';
         this.stageTimer = 0;
         this.strikeTriggered = false;
@@ -215,7 +252,53 @@ export class DelayedJumpscareDirector {
       return out;
     }
 
-    // === BEAT 4A: BESPOKE GHOST-SPECIFIC CLOSE-UP STRIKE (1.15s) ===
+    // === BRIEF 0.5s HUSH FOR TOTAL DARKNESS (7/7) ===
+    if (this.stage === 'micro_hush') {
+      out.dreadOverride = 0.45;
+      if (this.stageTimer >= this.hushDuration) {
+        this.stage = 'beat4_strike';
+        this.stageTimer = 0;
+        this.strikeTriggered = false;
+      }
+      return out;
+    }
+
+    // === VISCERAL 0.38s INTACT RAILING SNAP POV (Yang = 1 looking over intact bridge rail!) ===
+    if (this.stage === 'beat4_rail_break') {
+      out.lockMovement = true;
+      out.lockLook = true;
+      out.dreadOverride = 1.0;
+      out.trackingTear = 0.92;
+
+      if (!this.railBreakStarted) {
+        this.railBreakStarted = true;
+        this.captureStartPos.copy(camera.position);
+        this.strikeStartYaw = camera.rotation.y;
+        this.strikeStartPitch = camera.rotation.x;
+        hud.setHudVisible(false);
+      }
+
+      const p = Math.min(1, this.stageTimer / 0.38);
+      const ease = p * p;
+      const side = this.contextSide;
+      // Visually snap & tumble wooden railing outward right in front of the falling player!
+      world.triggerBridgeRailSnap(side, this.captureStartPos.z, p, true);
+      // Yank camera violently over the broken edge toward the black canal surface
+      camera.position.x = THREE.MathUtils.lerp(this.captureStartPos.x, side * 1.48, ease);
+      camera.position.y = THREE.MathUtils.lerp(this.captureStartPos.y, 0.72, ease);
+      camera.rotation.x = THREE.MathUtils.lerp(this.strikeStartPitch, -0.78, p);
+      camera.rotation.z = -side * p * 0.46 + Math.sin(this.stageTimer * 52) * 0.14;
+      flashlight.position.copy(camera.position);
+
+      if (this.stageTimer >= 0.38) {
+        this.stage = 'beat4_strike';
+        this.stageTimer = 0;
+        this.strikeTriggered = false;
+      }
+      return out;
+    }
+
+    // === BEAT 4A: BESPOKE GHOST-SPECIFIC CLOSE-UP STRIKE (1.12s) ===
     if (this.stage === 'beat4_strike') {
       out.lockMovement = true;
       out.lockLook = true;
@@ -226,7 +309,9 @@ export class DelayedJumpscareDirector {
         this.strikeTriggered = true;
         this.strikeStartYaw = camera.rotation.y;
         this.strikeStartPitch = camera.rotation.x;
-        this.captureStartPos.copy(camera.position);
+        if (this.reason !== 'ma_da_rail_break') {
+          this.captureStartPos.copy(camera.position);
+        }
         hud.setHudVisible(false);
         audio.setSubBassPressure(0);
         audio.restoreHorrorBus();
@@ -252,17 +337,31 @@ export class DelayedJumpscareDirector {
         let upOffset = (Math.random() - 0.5) * 0.03;
 
         if (this.archetype === 'ma_da') {
-          // MA DA: Lunges up from water grabbing ankles & yanking head down!
+          // MA DA: Lunges up from canal gripping lens & yanking head down!
           const dragP = Math.min(1, t / 0.45);
           camera.rotation.x = THREE.MathUtils.lerp(this.strikeStartPitch, -0.78, dragP);
           camera.rotation.z = Math.sin(t * 44) * 0.16;
           upOffset = THREE.MathUtils.lerp(-0.34, 0.02, p) + (Math.random() - 0.5) * 0.03;
           dist = THREE.MathUtils.lerp(0.45, 0.24, p);
           strikeRig.maDaHands.position.y = THREE.MathUtils.lerp(-0.22, 0.05, p);
+          if (this.reason === 'ma_da_rail_break') {
+            world.triggerBridgeRailSnap(this.contextSide, this.captureStartPos.z, 1.0, true);
+          }
         } else if (this.archetype === 'fake_grandma') {
-          dist = THREE.MathUtils.lerp(0.42, 0.28, p);
-          camera.rotation.z = Math.sin(t * 28) * 0.06;
-          const headTilt = t < 0.26 ? 0.08 : THREE.MathUtils.lerp(0.08, 0.72, Math.min(1, (t - 0.26) / 0.14));
+          // If player was still facing away toward the closed gate (3s timeout), snap-turn them toward Grandma!
+          const curFwdX = -Math.sin(this.strikeStartYaw);
+          if (this.reason === 'fake_home' && curFwdX < 0.2) {
+            const spinP = Math.min(1, t / 0.16);
+            const targetYaw = -Math.PI * 0.5;
+            const delta = Math.atan2(
+              Math.sin(targetYaw - this.strikeStartYaw),
+              Math.cos(targetYaw - this.strikeStartYaw)
+            );
+            camera.rotation.y = this.strikeStartYaw + delta * (spinP * spinP * (3 - 2 * spinP));
+          }
+          dist = THREE.MathUtils.lerp(0.42, 0.27, p);
+          camera.rotation.z = Math.sin(t * 28) * 0.07;
+          const headTilt = t < 0.24 ? 0.08 : THREE.MathUtils.lerp(0.08, 0.72, Math.min(1, (t - 0.24) / 0.14));
           strikeRig.mainFace.rotation.z = headTilt;
         } else if (this.archetype === 'banana_ghost') {
           const whipP = Math.min(1, t / 0.18);
@@ -270,6 +369,14 @@ export class DelayedJumpscareDirector {
           camera.rotation.z = -0.18 * whipP + Math.sin(t * 52) * 0.08;
           sideOffset = THREE.MathUtils.lerp(0.44, 0.0, Math.min(1, t / 0.22)) + (Math.random() - 0.5) * 0.04;
           dist = THREE.MathUtils.lerp(0.44, 0.25, p);
+        } else if (this.archetype === 'nonla_faceless') {
+          // FACELESS GRINNING NON LA: Lunges straight into lens after lifting conical hat — razor-close grin!
+          camera.rotation.x = THREE.MathUtils.lerp(this.strikeStartPitch, 0.06, p);
+          camera.rotation.z = Math.sin(t * 52) * 0.11;
+          dist = THREE.MathUtils.lerp(0.44, 0.22, p);
+          upOffset = THREE.MathUtils.lerp(-0.08, 0.02, p);
+          const tilt = t < 0.22 ? -0.08 : THREE.MathUtils.lerp(-0.08, 0.26, Math.min(1, (t - 0.22) / 0.18));
+          strikeRig.mainFace.rotation.z = tilt;
         } else if (this.archetype === 'nonla') {
           const spinP = Math.min(1, t / 0.18);
           const smoothSpin = spinP * spinP * (3 - 2 * spinP);
@@ -279,7 +386,6 @@ export class DelayedJumpscareDirector {
           upOffset = THREE.MathUtils.lerp(-0.14, 0.03, p);
           dist = THREE.MathUtils.lerp(0.38, 0.24, p);
         } else if (this.archetype === 'darkness_lure') {
-          // MA DẮT ĐƯỜNG (7/7): Yanked abruptly toward the lantern face lunging out of pitch darkness!
           const whipP = Math.min(1, t / 0.2);
           camera.rotation.y = this.strikeStartYaw + THREE.MathUtils.lerp(0, -0.55, whipP);
           camera.rotation.x = THREE.MathUtils.lerp(this.strikeStartPitch, -0.1, whipP);
@@ -304,7 +410,7 @@ export class DelayedJumpscareDirector {
           .addScaledVector(up, upOffset);
         strikeRig.group.lookAt(camera.position);
 
-        if (this.archetype === 'fake_grandma') {
+        if (this.archetype === 'fake_grandma' || this.archetype === 'nonla_faceless') {
           out.flash = Math.sin(t * 48) > 0.1 ? 0.62 : 0.05;
           out.negativeFlash = t > 0.25 && t < 0.34 ? 0.88 : 0.0;
         } else if (this.archetype === 'ma_da') {
@@ -328,13 +434,13 @@ export class DelayedJumpscareDirector {
       return out;
     }
 
-    // === BEAT 4B: VISCERAL HUMAN FIRST-PERSON POV CAPTURE & BLACKOUT (3.3s — NO TV STATIC!) ===
+    // === BEAT 4B: VISCERAL HUMAN FIRST-PERSON POV CAPTURE & BLACKOUT (3.2s — NO TV STATIC!) ===
     if (this.stage === 'beat4_pov_capture') {
       out.lockMovement = true;
       out.lockLook = true;
       out.dreadOverride = 0.9;
 
-      const dur = 3.3;
+      const dur = 3.2;
       const p = Math.min(1, this.stageTimer / dur);
 
       if (!this.captureTriggered) {
@@ -344,28 +450,27 @@ export class DelayedJumpscareDirector {
       }
 
       if (this.archetype === 'ma_da') {
-        // MA DA: Physically yanked OFF the bridge DOWN deep beneath murky canal water looking UP at bridge planks!
-        const plunge = Math.min(1, this.stageTimer / 1.45);
+        // MA DA: Physically yanked DOWN beneath murky canal water looking UP at bridge planks & broken rail!
+        const plunge = Math.min(1, this.stageTimer / 1.35);
         const smoothPlunge = plunge * plunge * (3 - 2 * plunge);
-        const sidePull = this.captureStartPos.x >= 0 ? 1.55 : -1.55;
-        camera.position.x = THREE.MathUtils.lerp(this.captureStartPos.x, sidePull, Math.min(1, p * 1.4));
-        camera.position.y = THREE.MathUtils.lerp(1.55, -2.15, smoothPlunge);
+        const isHole = this.reason === 'ma_da_hole';
+        const targetX = isHole ? this.captureStartPos.x : this.contextSide * 1.62;
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, Math.min(1, p * 1.6));
+        camera.position.y = THREE.MathUtils.lerp(isHole ? 1.35 : 0.9, -2.2, smoothPlunge);
         camera.position.z = this.captureStartPos.z + Math.sin(this.stageTimer * 5.2) * 0.12;
-        // Desperate upward gaze watching wooden bridge planks & moon vanish above the water!
-        camera.rotation.x = THREE.MathUtils.lerp(-0.45, 1.18, Math.min(1, this.stageTimer / 0.85));
+        camera.rotation.x = THREE.MathUtils.lerp(-0.45, 1.18, Math.min(1, this.stageTimer / 0.8));
         camera.rotation.z = Math.sin(this.stageTimer * 6.5) * 0.28 * (1 - p * 0.5);
         flashlight.intensity = THREE.MathUtils.lerp(42, 4, p);
         flashlight.position.copy(camera.position);
 
-        // Murky green-black underwater tint kicks in the exact instant head breaks y < -0.52!
         const underDepth = THREE.MathUtils.clamp((-0.48 - camera.position.y) / 1.1, 0, 1);
         out.submergeTint = underDepth;
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.52, 1.0);
       } else if (this.archetype === 'fake_grandma') {
-        // FAKE GRANDMA: Slammed backward onto dark tiled yard as iron gate shuts & shadow looms overhead!
+        // FAKE GRANDMA: Slammed backward onto dark tiled yard as shadow looms overhead!
         const fall = Math.min(1, this.stageTimer / 0.65);
         camera.position.y = THREE.MathUtils.lerp(1.62, 0.34, fall * fall);
-        camera.position.x = this.captureStartPos.x + fall * 0.85;
+        camera.position.x = Math.min(8.3, this.captureStartPos.x + fall * 0.75);
         camera.rotation.x = THREE.MathUtils.lerp(0.05, 0.78, fall);
         camera.rotation.z = THREE.MathUtils.lerp(0, 0.78, fall) + Math.sin(this.stageTimer * 4) * 0.04;
         flashlight.intensity = THREE.MathUtils.lerp(35, 0, Math.min(1, p * 1.8));
@@ -377,13 +482,12 @@ export class DelayedJumpscareDirector {
         camera.position.y = THREE.MathUtils.lerp(1.55, 0.44, fall);
         camera.position.x = this.captureStartPos.x + dragSide * p * 5.2;
         camera.position.z = this.captureStartPos.z - p * 1.2;
-        // Looking up through overhead swaying tattered banana leaves rushing past your face!
         camera.rotation.x = THREE.MathUtils.lerp(0.1, 0.68, fall);
         camera.rotation.z = dragSide * 0.35 + Math.sin(this.stageTimer * 9.0) * 0.14;
         flashlight.intensity = THREE.MathUtils.lerp(44, 6, p);
         flashlight.position.copy(camera.position);
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.5, 1.0);
-      } else if (this.archetype === 'nonla') {
+      } else if (this.archetype === 'nonla' || this.archetype === 'nonla_faceless') {
         // MA NÓN LÁ: Slammed onto wet dirt embankment staring up at clouds & towering nón lá silhouette above you!
         const fall = Math.min(1, this.stageTimer / 0.58);
         camera.position.y = THREE.MathUtils.lerp(1.62, 0.28, fall * fall);
@@ -392,6 +496,18 @@ export class DelayedJumpscareDirector {
         flashlight.intensity = THREE.MathUtils.lerp(38, 5, p);
         flashlight.position.copy(camera.position);
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.48, 1.0);
+      } else if (this.archetype === 'darkness_lure') {
+        // MA DẮT ĐƯỜNG (Ending 7/7): Staggers off the road embankment down into the pitch-black rice paddy!
+        const driftSide = this.captureStartPos.x >= 0 ? -1 : 1;
+        const sink = Math.min(1, this.stageTimer / 1.8);
+        camera.position.x = this.captureStartPos.x + driftSide * p * 4.4;
+        camera.position.z = this.captureStartPos.z - p * 2.4;
+        camera.position.y = THREE.MathUtils.lerp(1.58, 0.18, sink * sink);
+        camera.rotation.y = this.captureStartYaw + driftSide * p * 0.65;
+        camera.rotation.x = THREE.MathUtils.lerp(-0.1, 0.32, sink);
+        camera.rotation.z = Math.sin(this.stageTimer * 3.8) * 0.34;
+        flashlight.intensity = 0;
+        out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.45, 1.0);
       } else {
         // MA GIẤU: Knees buckle dizzyingly in thick fog as vision swims & eyelids shut!
         const collapse = Math.min(1, this.stageTimer / 1.6);
@@ -407,91 +523,13 @@ export class DelayedJumpscareDirector {
       if (this.stageTimer >= dur) {
         this.stage = 'done';
         world.epilogueSilhouette.group.visible = false;
+        world.triggerBridgeRailSnap(-1, -220, 0, false);
         onComplete(this.endingType);
       }
       return out;
     }
 
     return out;
-  }
-
-  private enterBeat2FalseSafety(hud: PhoneHUD, audio: VHSSpatialAudioEngine, world: SouthernWorld): void {
-    // Calm unaccented message from "Ngoại" with normal 4G bars so player truly believes they're safe!
-    audio.playPhoneBuzz(false);
-    if (this.reason === 'fake_home') {
-      hud.setSignalAndBattery(3, 21);
-      hud.pushMessage({
-        id: 'relief_fake_home',
-        sender: 'Ngoại',
-        text: 'vo dong cua di con ngoai dong lanh lam',
-        timeLabel: '21:14',
-        isFake: false,
-        signalLabel: '▮▮▮▯ 4G',
-      });
-    } else if (this.reason === 'ma_da_drag') {
-      hud.setSignalAndBattery(2, 18);
-      hud.pushMessage({
-        id: 'relief_mada',
-        sender: 'Ngoại',
-        text: 'hu hon con suyt hut chan tren cau ha rang buoc len bo di tiep ve nha nha con',
-        timeLabel: '21:13',
-        isFake: false,
-        signalLabel: '▮▮▯▯ 4G',
-      });
-    } else if (this.reason === 'banana_ghost') {
-      hud.setSignalAndBattery(2, 19);
-      hud.pushMessage({
-        id: 'relief_banana',
-        sender: 'Ngoại',
-        text: 'tieng khoc im roi ha con rang di qua khuc bui chuoi la toi tiem tap hoa roi',
-        timeLabel: '21:15',
-        isFake: false,
-        signalLabel: '▮▮▯▯ 4G',
-      });
-    } else if (this.reason === 'zero_flames') {
-      world.corruptMilestoneSign(false);
-      hud.setSignalAndBattery(3, 19);
-      hud.pushMessage({
-        id: 'relief_loop',
-        sender: 'Ngoại',
-        text: 'sap toi nha roi do con rang di them chut nua',
-        timeLabel: '21:15',
-        isFake: false,
-        signalLabel: '▮▮▮▯ 4G',
-      });
-    } else {
-      hud.setSignalAndBattery(3, 20);
-      hud.pushMessage({
-        id: 'relief_generic',
-        sender: 'Ngoại',
-        text: 'on roi con oi cu di binh tinh ve nha nha',
-        timeLabel: '21:14',
-        isFake: false,
-        signalLabel: '▮▮▮▯ 4G',
-      });
-    }
-  }
-
-  private enterBeat3MicroHush(
-    camera: THREE.PerspectiveCamera,
-    audio: VHSSpatialAudioEngine,
-    world: SouthernWorld
-  ): void {
-    // Split-second eerie hush right before strike — NO red phone / NO red clock giveaway!
-    audio.setNatureSilence(true);
-    audio.setSubBassPressure(0.2);
-
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    if (this.reason === 'fake_home') {
-      world.setFakeHouseBlackout(true);
-      audio.playFlashlightClick();
-    } else if (this.reason === 'ma_da_drag') {
-      audio.playMaDaSplashGrab(camera.position, false);
-    } else if (this.reason === 'banana_ghost') {
-      audio.playBananaSobbing(camera.position, 1.35, true);
-    } else {
-      audio.playEerieWhisper(camera.position, fwd, -1, false);
-    }
   }
 
   private setupHumanPovCapture(
@@ -503,19 +541,16 @@ export class DelayedJumpscareDirector {
     audio.setSubBassPressure(0.14);
 
     if (this.archetype === 'ma_da') {
-      // Anchor right at canal bridge edge so plunging down goes physically beneath the wooden planks!
-      this.captureStartPos.z = THREE.MathUtils.clamp(this.captureStartPos.z, -249, -215);
+      this.captureStartPos.z = THREE.MathUtils.clamp(this.captureStartPos.z, -250.5, -213.5);
       camera.position.z = this.captureStartPos.z;
       audio.playMaDaSplashGrab(camera.position, true);
     } else if (this.archetype === 'fake_grandma') {
       world.setFakeHouseBlackout(true);
-      audio.playIronGateCreak(camera.position);
       audio.triggerPlayerStartle(1.0);
     } else if (this.archetype === 'banana_ghost') {
       audio.playBananaSobbing(camera.position, 1.5, true);
       audio.triggerPlayerStartle(1.0);
-    } else if (this.archetype === 'nonla') {
-      // Position looming silhouette right above fallen player's feet looking down!
+    } else if (this.archetype === 'nonla' || this.archetype === 'nonla_faceless') {
       const fwd = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
       world.epilogueSilhouette.group.visible = true;
       world.epilogueSilhouette.group.position

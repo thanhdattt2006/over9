@@ -27,7 +27,7 @@
 
 ## 4. Generated Art (`public/assets/generated/`)
 - 5 distinct 3D world apparition cutouts (`apparition_baba.jpg`, `apparition_nonla.jpg`, `apparition_banana.jpg`, `apparition_tall_shadow.jpg`, `apparition_mada_water.jpg`) + `canal_drowned_face.jpg`
-- 6 bespoke close-up ghost horror portraits (`jumpscare_face_vhs.jpg`, `jumpscare_mada.jpg`, `jumpscare_fake_grandma.jpg`, `jumpscare_banana_ghost.jpg`, `jumpscare_nonla.jpg`, `jumpscare_darkness_lure.jpg`)
+- 7 bespoke close-up ghost horror portraits (`jumpscare_face_vhs.jpg`, `jumpscare_mada.jpg`, `jumpscare_fake_grandma.jpg`, `jumpscare_banana_ghost.jpg`, `jumpscare_nonla.jpg`, `jumpscare_nonla_faceless.jpg`, `jumpscare_darkness_lure.jpg`)
 - Southern wetland foliage (`rice_stalks.jpg`, `nipa_palm.jpg`, `coconut_frond_single.jpg`, `banana_clump.jpg`)
 
 ## 5. Custom Low-Poly PS1 3D Assets Built in Blender 5.3 (`public/assets/custom/models/`)
