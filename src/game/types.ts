@@ -10,7 +10,13 @@ export type DoomReason =
   | 'banana_ghost'
   | 'total_darkness';
 
-export type JumpscareArchetype = 'ma_da' | 'fake_grandma' | 'banana_ghost' | 'nonla' | 'ma_giau';
+export type JumpscareArchetype =
+  | 'ma_da'
+  | 'fake_grandma'
+  | 'banana_ghost'
+  | 'nonla'
+  | 'ma_giau'
+  | 'darkness_lure';
 
 export type EndingType =
   | 'true_home'

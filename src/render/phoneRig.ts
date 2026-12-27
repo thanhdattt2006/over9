@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPS1Material } from './ps1Material';
+import type { AssetManager } from '../assets/assetManager';
 
 /**
  * First-person 3D Smartphone Rig held in the player's right hand (v7 — Stealth Normal Display):
@@ -12,6 +13,8 @@ export class InHandPhoneRig {
   private readonly screenCtx: CanvasRenderingContext2D;
   private readonly screenTex: THREE.CanvasTexture;
   private readonly screenMat: THREE.MeshBasicMaterial;
+  private readonly fallbackGroup = new THREE.Group();
+  private readonly screenMesh: THREE.Mesh;
   private readonly restPos = new THREE.Vector3(0.29, -0.24, -0.44);
   private readonly raisedPos = new THREE.Vector3(0.11, -0.14, -0.34);
   private liftLerp = 0;
@@ -34,35 +37,55 @@ export class InHandPhoneRig {
     this.screenTex.minFilter = THREE.NearestFilter;
     this.screenTex.magFilter = THREE.NearestFilter;
 
-    // Phone body (sleek dark smartphone held slightly angled toward player)
+    // Fallback body used ONLY if custom Blender smartphone_pov.glb is absent
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(0.088, 0.165, 0.012),
       createPS1Material({ color: 0x16191f, fog: false })
     );
+    this.fallbackGroup.add(body);
 
-    // Subtle dark thumb/fingers gripping right edge
-    const handMat = createPS1Material({ color: 0x6f5a4a, fog: false });
-    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.055, 0.022), handMat);
-    thumb.position.set(0.044, -0.045, 0.01);
-    thumb.rotation.z = 0.25;
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.036), handMat);
-    palm.position.set(0.02, -0.105, 0.008);
-
-    // Glowing smartphone display
+    // Glowing smartphone display (fits cleanly over the front screen of smartphone_pov.glb!)
     this.screenMat = new THREE.MeshBasicMaterial({
       map: this.screenTex,
       color: 0xffffff,
       fog: false,
     });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.078, 0.146), this.screenMat);
-    screen.position.set(0, 0.002, 0.007);
+    this.screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.144), this.screenMat);
+    this.screenMesh.position.set(0, 0.001, 0.0068);
 
-    this.group.add(body, screen, thumb, palm);
+    this.group.add(this.fallbackGroup, this.screenMesh);
     this.group.position.copy(this.restPos);
     this.group.rotation.set(0.18, -0.26, 0.08);
     camera.add(this.group);
 
     this.redrawScreen('21:07', 3, 25, 'qua 9 gio roi ve nha lien');
+  }
+
+  /** Replaces the placeholder box with our sculpted Blender 3D `smartphone_pov.glb` (rounded frame, buttons, camera island). */
+  public attachModel(assets: AssetManager): void {
+    const model = assets.cloneNormalized('custom_smartphone_pov', 0.165);
+    if (!model) return;
+    model.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        const mesh = o as THREE.Mesh;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const cloned = mats.map((m) => {
+          const c = m.clone() as THREE.MeshLambertMaterial;
+          c.fog = false;
+          // Deepen chassis tone so close-range spill light reads as dark charcoal-titanium, not bright silver
+          if (c.color) c.color.multiplyScalar(0.38);
+          return c;
+        });
+        mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+        mesh.frustumCulled = false;
+      }
+    });
+    // Center vertically around local y = 0 (cloneNormalized places base at y = 0)
+    model.position.set(0, -0.0825, 0);
+    this.fallbackGroup.visible = false;
+    this.group.add(model);
+    // Front bezel sits at z ≈ +0.0078 after normalization; place live canvas cleanly in front (zero Z-fighting)
+    this.screenMesh.position.set(0, -0.0015, 0.0086);
   }
 
   public notifySms(preview: string, _isFake: boolean): void {

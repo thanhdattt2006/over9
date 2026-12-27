@@ -532,9 +532,10 @@ function moveWithCollision(dx: number, dz: number): void {
 async function bootstrap(): Promise<void> {
   await assetManager.init();
   const textures = createRuralTextures(assetManager);
+  phoneRig.attachModel(assetManager);
   world = buildSouthernWorld(scene, assetManager, textures);
   stalker = new PaddyStalkerSystem(scene, assetManager, textures);
-  strikeRig = createStrikeFaceRig(textures);
+  strikeRig = createStrikeFaceRig(assetManager, textures);
   scene.add(strikeRig.group);
   lighterRig = new InHandLighterRig(camera, assetManager);
 

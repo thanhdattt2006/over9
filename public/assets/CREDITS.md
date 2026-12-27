@@ -27,8 +27,19 @@
 
 ## 4. Generated Art (`public/assets/generated/`)
 - 5 distinct 3D world apparition cutouts (`apparition_baba.jpg`, `apparition_nonla.jpg`, `apparition_banana.jpg`, `apparition_tall_shadow.jpg`, `apparition_mada_water.jpg`) + `canal_drowned_face.jpg`
-- 5 bespoke close-up ghost horror portraits (`jumpscare_face_vhs.jpg`, `jumpscare_mada.jpg`, `jumpscare_fake_grandma.jpg`, `jumpscare_banana_ghost.jpg`, `jumpscare_nonla.jpg`)
+- 6 bespoke close-up ghost horror portraits (`jumpscare_face_vhs.jpg`, `jumpscare_mada.jpg`, `jumpscare_fake_grandma.jpg`, `jumpscare_banana_ghost.jpg`, `jumpscare_nonla.jpg`, `jumpscare_darkness_lure.jpg`)
 - Southern wetland foliage (`rice_stalks.jpg`, `nipa_palm.jpg`, `coconut_frond_single.jpg`, `banana_clump.jpg`)
 
-## 5. Optional User Custom Drop-Zone (`public/assets/custom/`)
+## 5. Custom Low-Poly PS1 3D Assets Built in Blender 5.3 (`public/assets/custom/models/`)
+- `smartphone_pov.glb` (580 tris) — First-person chamfered smartphone body with bezel, buttons & dual camera island
+- `mada_hands_pov.glb` (728 tris) — Sculpted gaunt river-corpse forearms & clawed hands for Ma Da strike
+- `hammock_cafe.glb` (856 tris) — Southern Mekong café hammocks (*Quán Cà Phê Võng Út Tư*)
+- `ban_thien_shrine.glb` (384 tris) — Traditional Mekong *Bàn Thiên* altar pillar with curved tile roof & 3 glowing incense sticks
+- `bait_keys.glb` (480 tris) — Dropped fanned keychain with 3 cut vintage keys (`z = -84`)
+- `water_hyacinth.glb` (196 tris) — Instanced 3D canal water hyacinth rosettes (*lục bình Cầu Kênh 4*)
+- `ghost_nonla.glb` (678 tris, rigged `Idle`/`Walk`) — Tall gaunt 3D conical-hat figure (*Ông Chú Nón Lá* & procession)
+- `ghost_grandma.glb` (698 tris, rigged `Wave`/`Idle`) — Beckoning 3D impostor grandmother (*Ngoại giả Nhà Giả #1*)
+- `stray_dog.glb` (324 tris, rigged `Idle`) — Sitting 3D rural village dog (Chó Tru roadside & Grandma's yard)
+
+## 6. Optional User Custom Drop-Zone (`public/assets/custom/`)
 - Supports drop-in `.glb`, `.png`, `.mp3/.wav`, and `.mp4` overrides documented in `ASSET_PROMPTS.md`.

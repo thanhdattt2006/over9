@@ -2,7 +2,7 @@
 
 > **Mục đích file này:** Cung cấp toàn bộ ngữ cảnh hiện tại, cấu trúc mã nguồn, tọa độ map, quy ước làm việc và các bước tiếp theo để **bất kỳ phiên chat mới nào** có thể tiếp quản ngay lập tức mà **không mất thông tin hay ảo giác**.
 >
-> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **P0.1 Bật lửa gas `66%` + Luật Dương Khí `2/1` + Ma Dắt Đường `7/7` + 12 đèn đường + Sửa cổng bay + Đồng hồ `5x`** & **P0.2 Stamina ẩn**)
+> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **9 Model 3D PS1 dựng bằng Blender 5.3 + Xương `AnimationMixer` + Jumpscare riêng `7/7` Ma Dắt Đường**, cùng P0.1 Bật lửa gas `66%` & P0.2 Stamina ẩn)
 
 ---
 
@@ -16,8 +16,8 @@
 | **GitHub Repo** | https://github.com/thanhdattt2006/over9 (nhánh `main`) |
 | **Live Production URL** | **https://over9.tdat.dev/** (GitHub Pages qua `.github/workflows/deploy-pages.yml`) |
 | **Stack** | Three.js `^0.172.0` · TypeScript `^5.7.3` (`strict`) · Vite `^6.1.0` · Native Web Audio API (HRTF + Convolver Reverb) |
-| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`256 kB`, `three` ~`529 kB`), **`41–79 DRAW`**, **`46.3k–75.3k tris`** (`< 80k` toàn map nhờ culling nội thất Nhà Ngoại), **`0` console/WebGL/404 errors** |
-| **Trạng thái Git gần nhất** | `4229a2e` → `c269ce9` → `149e613` → `928cd5e` (P0.1 lighter) → `2a3a33c` (P0.2 stamina) → commit P0.1b (gas `66%`, `7/7` Ma Dắt Đường, sửa cổng bay, 12 đèn đường, đồng hồ `5x`) trên nhánh `main` (chưa push). |
+| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`261 kB`, `three` ~`543 kB`), **`47–127 DRAW`**, **`50.9k–72.5k tris`** (`< 80k` toàn map, `120 FPS` trên cảnh mở đầu & cầu kênh), **`0` console/WebGL/404 errors** |
+| **Trạng thái Git gần nhất** | `149e613` → `928cd5e` (P0.1 lighter) → `2a3a33c` (P0.2 stamina) → `3e11609` (gas `66%`, `7/7`, cổng, 12 đèn, clock `5x`) → commit Blender 3D assets + rigged `AnimationMixer` + jumpscare `7/7` trên nhánh `main` (chưa push). |
 
 ---
 
@@ -45,13 +45,17 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
 
 ## 3. Kho Tài Nguyên & Hệ Thống Đã Hoàn Thiện (v1–v8)
 
-- **5 Sprite Ma Ngoài Map (`public/assets/generated/`):** `apparition_baba.jpg`, `apparition_nonla.jpg`, `apparition_banana.jpg`, `apparition_tall_shadow.jpg`, `apparition_mada_water.jpg`.
-- **5 Ảnh Jumpscare + 5 Cảnh Bắt POV Mắt Người (`jumpscareDirector.ts`):**
-  1. `jumpscare_mada.jpg` → Kéo tụt xuống nước (`uSubmergeTint` xanh đen bọt nước).
+- **9 Model 3D PS1 Tự Dựng Trong Blender 5.3 (`public/assets/custom/models/`, tổng ~4.8k tris) & `AnimationMixer` (`SkeletonUtils.clone`):**
+  - **POV & Jumpscare:** `smartphone_pov.glb` (580 tris, bỏ khối tay hộp), `mada_hands_pov.glb` (728 tris, hai bàn tay Ma Da có móng vuốt bám ống kính).
+  - **Đạo cụ miền Tây:** `hammock_cafe.glb` (856 tris, 2 võng đung đưa từ móc cột ở Cà Phê Út Tư), `ban_thien_shrine.glb` (384 tris, Bàn Thiên mái cong + 3 nén nhang cháy đỏ), `bait_keys.glb` (480 tris, chùm 3 chìa khóa rơi ở `-84`), `water_hyacinth.glb` (196 tris, 20 cụm lục bình `InstancedMesh` 1 draw call trên Cầu Kênh 4).
+  - **Nhân vật 3D có xương (`THREE.AnimationMixer`):** `ghost_nonla.glb` (678 tris, `Idle` + `Walk` cho Ông Chú Nón Lá & đoàn Chó Tru), `ghost_grandma.glb` (698 tris, `Wave` + `Idle` vẫy gọi ở Nhà Giả #1), `stray_dog.glb` (324 tris, `Idle` cho chó làng cạnh bụi chuối `-434` và trong sân Nhà Ngoại `-676.6`).
+- **6 Ảnh Jumpscare Độc Bản (`public/assets/generated/`) + Cảnh Bắt POV Mắt Người (`jumpscareDirector.ts`):**
+  1. `jumpscare_mada.jpg` + `mada_hands_pov.glb` → Kéo tụt xuống nước (`uSubmergeTint`).
   2. `jumpscare_fake_grandma.jpg` → Ngã ngửa ra sân tối sầm.
   3. `jumpscare_banana_ghost.jpg` → Kéo nghiêng lôi vào bụi chuối.
   4. `jumpscare_nonla.jpg` → Đè sấp dưới bóng nón lá cao lêu nghêu.
   5. `jumpscare_face_vhs.jpg` → Choáng váng ngã giữa sương mù Ma Giấu.
+  6. `jumpscare_darkness_lure.jpg` (`'darkness_lure'`) → Hù cận mặt ánh đèn vàng mờ cho **Kết cục `7/7 — MA DẮT ĐƯỜNG`** kèm âm thanh đánh riêng trong `audioEngine.ts`.
 - **7 Kết Cục (`src/game/types.ts`):** `true_home` (1/7), `fake_home` (2/7), `lost_loop` (3/7), `answered_call` (4/7), `ma_da_canal` (5/7), `banana_grove` (6/7), `darkness_lost` (7/7 — **MA DẮT ĐƯỜNG** khi ở tối thui `>= 6.0s` ngoài vùng đèn đường/Quán/Chó Tru/sân Nhà Ngoại).
 - **Đồng hồ tốc độ `5x` (`CLOCK_TIME_SCALE = 5`):** `5 giây` trong game = `1 giây` thực (trôi mượt `+1s` mỗi `0.2s` thực), đồng bộ HUD, điện thoại 3D, `doom_sequence` và epilogue Ending `1/7`.
 - **41 File Audio CC0 Thật (`public/assets/audio/cc0/manifest.json`):** Dế/ếch đêm, bước chân 4 bề mặt (`dirt`, `mud`, `wood`, `tile`), khóc/rên/cười ma, nước bắn/sặc nước Ma Da, chó sủa/sói tru, sấm xa, thở giật mình (`triggerPlayerStartle`) & thở dốc cận ma (`updateUncleanProximity`), bật nắp/đánh đá/bùng lửa/cháy êm bật lửa (`lighter_flick`, `lighter_ignite`, `lighter_burn`), cộng hưởng `ConvolverNode` reverb đêm.

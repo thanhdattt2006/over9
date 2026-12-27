@@ -1817,6 +1817,14 @@ export class VHSSpatialAudioEngine {
       if (sh) this.playBufferClip(sh.buf, { bus: 'master', gain: 1.2, rate: 0.95, duration: 1.3 });
       const gm = this.pickBankBuffer('ghost_moan');
       if (gm) this.playBufferClip(gm.buf, { bus: 'master', gain: 0.92, rate: 0.82, duration: 1.3 });
+    } else if (archetype === 'darkness_lure') {
+      // MA DẮT ĐƯỜNG (Ending 7/7): Piercing dark shriek + hollow echoing moan out of pitch blackness!
+      const sh = this.pickBankBuffer('scream_horror') ?? this.pickBankBuffer('scream_female_high');
+      const gm = this.pickBankBuffer('ghost_moan');
+      const sc = this.pickBankBuffer('evil_screech');
+      if (sh) this.playBufferClip(sh.buf, { bus: 'master', gain: 1.22, rate: 0.88, duration: 1.35 });
+      if (gm) this.playBufferClip(gm.buf, { bus: 'master', gain: 1.05, rate: 0.76, duration: 1.45 });
+      if (sc) this.playBufferClip(sc.buf, { bus: 'master', gain: 0.92, rate: 0.82, duration: 1.15 });
     } else {
       // MA GIAU: Layered surrounding ghost moans & wailing chorus (+25%!)
       const gm1 = this.pickBankBuffer('ghost_moan', 0);

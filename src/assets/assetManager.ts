@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyPS1VertexSnap } from '../render/ps1Material';
 
 export interface CustomAssetManifest {
@@ -12,6 +13,7 @@ export interface CustomAssetManifest {
 export class AssetManager {
   private readonly gltfLoader = new GLTFLoader();
   private readonly modelTemplates = new Map<string, THREE.Object3D>();
+  private readonly modelAnimations = new Map<string, THREE.AnimationClip[]>();
   private polyManifest: Record<string, string> = {};
   public customManifest: CustomAssetManifest = {
     models: {},
@@ -66,6 +68,9 @@ export class AssetManager {
         }
       });
       this.modelTemplates.set(id, root);
+      if (gltf.animations && gltf.animations.length > 0) {
+        this.modelAnimations.set(id, gltf.animations);
+      }
     } catch (err) {
       console.warn(`[AssetManager] Could not load model "${id}" from ${url}:`, err);
     }
@@ -95,9 +100,31 @@ export class AssetManager {
     return this.modelTemplates.has(id);
   }
 
+  public getAnimations(id: string): THREE.AnimationClip[] {
+    return this.modelAnimations.get(id) ?? [];
+  }
+
   /**
-   * Clones a preloaded GLTF/GLB model, normalizes its height in meters,
-   * and shifts its base cleanly to y = 0 centered on X/Z.
+   * Extracts the first Mesh geometry + PS1 material from a preloaded model (for zero-overhead InstancedMesh!).
+   */
+  public extractFirstMeshData(
+    id: string
+  ): { geometry: THREE.BufferGeometry; material: THREE.Material } | null {
+    const template = this.modelTemplates.get(id);
+    if (!template) return null;
+    let found: THREE.Mesh | null = null;
+    template.traverse((o) => {
+      if (!found && (o as THREE.Mesh).isMesh) found = o as THREE.Mesh;
+    });
+    if (!found) return null;
+    const mesh = found as THREE.Mesh;
+    const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    return { geometry: mesh.geometry, material: mat };
+  }
+
+  /**
+   * Clones a preloaded GLTF/GLB model (using SkeletonUtils.clone when rigged so Armature & AnimationMixer work!),
+   * normalizes its height in meters, and shifts its base cleanly to y = 0 centered on X/Z.
    */
   public cloneNormalized(id: string, targetHeight: number, subNodeName?: string): THREE.Group | null {
     const template = this.modelTemplates.get(id);
@@ -109,7 +136,11 @@ export class AssetManager {
       if (found) source = found;
     }
 
-    const clone = source.clone(true);
+    let hasSkinned = false;
+    source.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) hasSkinned = true;
+    });
+    const clone = hasSkinned ? cloneSkinned(source) : source.clone(true);
     clone.position.set(0, 0, 0);
     clone.rotation.set(0, 0, 0);
     clone.scale.set(1, 1, 1);

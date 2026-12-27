@@ -654,7 +654,7 @@ export function buildSouthernWorld(
     }
   }
   const cafeChairCoords: Array<[number, number, number]> = [
-    [-1.65, -2.5, 1.2],
+    [-1.42, -2.5, 1.2],
     [0.05, -3.1, -0.4],
     [-1.65, 1.3, 1.7],
     [0.05, 2.1, -2.5],
@@ -665,6 +665,27 @@ export function buildSouthernWorld(
       chair.position.set(cx, 0.02, cz);
       chair.rotation.y = ry;
       cafeGroup.add(chair);
+    }
+  }
+
+  // Sculpted Blender 3D Southern Mekong Hammocks ("Cà Phê Võng") strung between the front wooden posts!
+  const cafeHammockPivots: THREE.Group[] = [];
+  const hammockSpecs: Array<{ x: number; y: number; z: number; h: number }> = [
+    { x: -2.36, y: 0.56, z: -3.4, h: 1.38 },
+    { x: -2.36, y: 0.62, z: 3.7, h: 1.24 },
+  ];
+  for (const hs of hammockSpecs) {
+    const hammock = assets.cloneNormalized('custom_hammock_cafe', hs.h);
+    if (hammock) {
+      // Pivot from top rope anchors (y = hs.y + hs.h) so tied rope tips stay locked to wooden posts while sling swings!
+      const pivot = new THREE.Group();
+      pivot.rotation.order = 'YXZ';
+      pivot.position.set(hs.x, hs.y + hs.h, hs.z);
+      pivot.rotation.y = Math.PI / 2;
+      hammock.position.set(0, -hs.h, 0);
+      pivot.add(hammock);
+      cafeGroup.add(pivot);
+      cafeHammockPivots.push(pivot);
     }
   }
 
@@ -1072,18 +1093,38 @@ transformed.z += breeze * 0.45 * swayMask;`
     active: true,
   });
 
-  // Dropped glowing bait keys at z = -84
+  // Dropped glowing bait keys at z = -84 (Blender 3D fanned keychain + fallback torus!)
   const baitItemMesh = new THREE.Group();
   baitItemMesh.position.set(-0.9, 0.04, -84);
-  const keyRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.055, 0.014, 5, 8),
-    createPS1Material({ color: 0xe6c858, emissive: 0x6b5314 })
-  );
-  keyRing.rotation.x = Math.PI / 2;
+  const realKeys = assets.cloneNormalized('custom_bait_keys', 0.013);
+  if (realKeys) {
+    realKeys.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        const mesh = o as THREE.Mesh;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const boosted = mats.map((m) => {
+          const c = m.clone() as THREE.MeshLambertMaterial;
+          c.emissive = new THREE.Color(0x463612);
+          return c;
+        });
+        mesh.material = Array.isArray(mesh.material) ? boosted : boosted[0];
+      }
+    });
+    realKeys.position.set(0, 0.004, 0);
+    realKeys.rotation.y = 0.65;
+    baitItemMesh.add(realKeys);
+  } else {
+    const keyRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.055, 0.014, 5, 8),
+      createPS1Material({ color: 0xe6c858, emissive: 0x6b5314 })
+    );
+    keyRing.rotation.x = Math.PI / 2;
+    baitItemMesh.add(keyRing);
+  }
   const baitPaper = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.14), moneyMat);
   baitPaper.rotation.x = -Math.PI / 2;
   baitPaper.position.y = -0.015;
-  baitItemMesh.add(keyRing, baitPaper);
+  baitItemMesh.add(baitPaper);
   root.add(baitItemMesh);
 
   interactables.push({
@@ -1128,19 +1169,29 @@ transformed.z += breeze * 0.45 * swayMask;`
   canalWater.position.set(0, -0.56, -232);
   root.add(canalWater);
 
-  // Dark murky drifting water hyacinths (1 InstancedMesh = 1 draw call!)
+  // Dark murky drifting 3D water hyacinth rosettes (Blender water_hyacinth.glb in 1 InstancedMesh = 1 draw call!)
   const hyacinthCount = 20;
-  const hyacinthMat = createPS1Material({ color: 0x111c10 });
-  const hyacinthInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.52, 0.09, 6), hyacinthMat, hyacinthCount);
+  const hyCustom = assets.extractFirstMeshData('custom_water_hyacinth');
+  let hyacinthMat: THREE.Material;
+  if (hyCustom) {
+    const c = hyCustom.material.clone() as THREE.MeshLambertMaterial;
+    if (c.color) c.color.multiplyScalar(0.52);
+    hyacinthMat = c;
+  } else {
+    hyacinthMat = createPS1Material({ color: 0x111c10 });
+  }
+  const hyacinthGeo = hyCustom ? hyCustom.geometry : new THREE.CylinderGeometry(0.45, 0.52, 0.09, 6);
+  const hyacinthY = hyCustom ? -0.57 : -0.52;
+  const hyacinthInst = new THREE.InstancedMesh(hyacinthGeo, hyacinthMat, hyacinthCount);
   const hyacinthData: Array<{ x: number; z: number; scale: number; speed: number }> = [];
   for (let i = 0; i < hyacinthCount; i++) {
     const hx = (nextRand() - 0.5) * 34;
     const hz = -214 - nextRand() * 36;
-    const sc = 0.75 + nextRand() * 0.9;
+    const sc = hyCustom ? 0.85 + nextRand() * 0.65 : 0.75 + nextRand() * 0.9;
     hyacinthData.push({ x: hx, z: hz, scale: sc, speed: 0.18 + nextRand() * 0.15 });
-    dummy.position.set(hx, -0.52, hz);
+    dummy.position.set(hx, hyacinthY, hz);
     dummy.rotation.set(0, nextRand() * Math.PI, 0);
-    dummy.scale.set(sc, 1, sc);
+    dummy.scale.set(sc, hyCustom ? sc * 0.9 : 1, sc);
     dummy.updateMatrix();
     hyacinthInst.setMatrixAt(i, dummy.matrix);
   }
@@ -1312,7 +1363,11 @@ transformed.z += breeze * 0.45 * swayMask;`
     }
   }
 
-  const roadGhostRig = createApparitionRig(assets, textures, 'nonla', { height: 1.84, hoverHeight: 0.04 });
+  const roadGhostRig = createApparitionRig(assets, textures, 'nonla', {
+    height: 1.84,
+    hoverHeight: 0.04,
+    defaultClip: 'Idle',
+  });
   roadGhostRig.group.position.set(1.55, 0, -257);
   root.add(roadGhostRig.group);
 
@@ -1576,13 +1631,48 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   for (let i = 0; i < 3; i++) {
     const rig = createApparitionRig(assets, textures, procTypes[i], {
       height: procTypes[i] === 'tall_shadow' ? 1.98 : 1.78,
-      hoverHeight: 0.1,
+      hoverHeight: procTypes[i] === 'nonla' ? 0.04 : 0.1,
+      defaultClip: procTypes[i] === 'nonla' ? 'Walk' : 'Idle',
     });
     rig.group.position.set(8 + i * 2.0, 0, -442 - (i % 2) * 0.7);
     rig.group.visible = false;
     root.add(rig.group);
     processionRigs.push(rig);
   }
+
+  // Rigged 3D Village Dogs (`stray_dog.glb` with Idle tail-wag & breathing animation!)
+  const dogMixers: THREE.AnimationMixer[] = [];
+  const spawnVillageDog = (x: number, y: number, z: number, rotY: number, darkCoat: boolean): void => {
+    const dog = assets.cloneNormalized('custom_stray_dog', 0.72);
+    if (!dog) return;
+    if (darkCoat) {
+      dog.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          const mesh = o as THREE.Mesh;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const tinted = mats.map((m) => {
+            const c = m.clone() as THREE.MeshLambertMaterial;
+            if (c.color) c.color.multiplyScalar(0.62);
+            return c;
+          });
+          mesh.material = Array.isArray(mesh.material) ? tinted : tinted[0];
+        }
+      });
+    }
+    dog.position.set(x, y, z);
+    dog.rotation.y = rotY;
+    root.add(dog);
+    addBlobShadow(x, z, 0.36, 0.42, y + 0.015);
+    const clips = assets.getAnimations('custom_stray_dog');
+    if (clips.length > 0) {
+      const mixer = new THREE.AnimationMixer(dog);
+      const idleClip = clips.find((c) => c.name.toLowerCase() === 'idle') ?? clips[0];
+      mixer.clipAction(idleClip).play();
+      dogMixers.push(mixer);
+    }
+  };
+  // Eerie lone rural dog sitting beside the banana grove ahead of the Chó Tru procession (z = -434)
+  spawnVillageDog(-2.35, -0.04, -434, Math.PI * 0.42, true);
 
   // === 11. CHẶNG 6: TIỆM TẠP HÓA CŨ CÔ BA (Left side, z = -510) ===
   const shopGroup = new THREE.Group();
@@ -1719,7 +1809,11 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     active: true,
   });
 
-  const fakeHouse1Grandma = createApparitionRig(assets, textures, 'baba', { height: 1.66, hoverHeight: 0.02 });
+  const fakeHouse1Grandma = createApparitionRig(assets, textures, 'baba', {
+    height: 1.66,
+    hoverHeight: 0.02,
+    defaultClip: 'Wave',
+  });
   fakeHouse1Grandma.group.position.set(6.2, 0.02, f1Z - 0.2);
   root.add(fakeHouse1Grandma.group);
 
@@ -1772,7 +1866,11 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     active: true,
   });
 
-  const fakeHouse2Ghost = createApparitionRig(assets, textures, 'nonla', { height: 1.78, hoverHeight: 0.04 });
+  const fakeHouse2Ghost = createApparitionRig(assets, textures, 'nonla', {
+    height: 1.78,
+    hoverHeight: 0.04,
+    defaultClip: 'Idle',
+  });
   fakeHouse2Ghost.group.position.set(7.6, 0.02, f2Z + 1.8);
   root.add(fakeHouse2Ghost.group);
 
@@ -1896,23 +1994,36 @@ transformed.x += (slowSway + ghostShake) * topMask;`
 
   const banThienGroup = new THREE.Group();
   banThienGroup.position.set(5.2, 0.02, tZ + 2.7);
-  const btBase = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.65), plasterWarmMat);
-  btBase.position.y = 0.07;
-  const btPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.32, 0.24), plasterWarmMat);
-  btPost.position.y = 0.72;
-  const btTable = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.75), plasterWarmMat);
-  btTable.position.y = 1.4;
-  const btRoof = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.36, 4), roofTileMat);
-  btRoof.rotation.y = Math.PI / 4;
-  btRoof.position.y = 1.98;
-  banThienGroup.add(btBase, btPost, btTable, btRoof);
-  const btLamp = assets.cloneNormalized('vintage_oil_lamp', 0.28);
+  const realBanThien = assets.cloneNormalized('custom_ban_thien_shrine', 2.38);
+  if (realBanThien) {
+    realBanThien.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && o.name.startsWith('ember_')) {
+        (o as THREE.Mesh).material = emberMat;
+      }
+    });
+    banThienGroup.add(realBanThien);
+  } else {
+    const btBase = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.65), plasterWarmMat);
+    btBase.position.y = 0.07;
+    const btPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.32, 0.24), plasterWarmMat);
+    btPost.position.y = 0.72;
+    const btTable = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.75), plasterWarmMat);
+    btTable.position.y = 1.4;
+    const btRoof = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.36, 4), roofTileMat);
+    btRoof.rotation.y = Math.PI / 4;
+    btRoof.position.y = 1.98;
+    banThienGroup.add(btBase, btPost, btTable, btRoof);
+  }
+  const btLamp = assets.cloneNormalized('vintage_oil_lamp', 0.26);
   if (btLamp) {
-    btLamp.position.set(-0.14, 1.45, 0);
+    btLamp.position.set(-0.18, 1.46, 0.16);
     banThienGroup.add(btLamp);
   }
   root.add(banThienGroup);
   addBlobShadow(5.2, tZ + 2.7, 0.58, 0.58, 0.03);
+
+  // Faithful yellow-brown village dog sitting in Grandma's warm front yard watching the gate!
+  spawnVillageDog(5.4, 0.02, tZ - 2.6, -Math.PI * 0.58, false);
 
   addVirtualLight({
     id: 'ban_thien_glow',
@@ -2009,7 +2120,10 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     label: '[E] Đóng & cài then cửa',
   });
 
-  const epilogueSilhouette = createApparitionRig(assets, textures, 'nonla', { height: 1.84 });
+  const epilogueSilhouette = createApparitionRig(assets, textures, 'nonla', {
+    height: 1.84,
+    defaultClip: 'Idle',
+  });
   epilogueSilhouette.group.visible = false;
   root.add(epilogueSilhouette.group);
 
@@ -2260,13 +2374,23 @@ transformed.x += (slowSway + ghostShake) * topMask;`
       const h = hyacinthData[i];
       h.x += h.speed * dt;
       if (h.x > 19) h.x = -19;
-      dummy.position.set(h.x, -0.52, h.z);
+      dummy.position.set(h.x, hyacinthY, h.z);
       dummy.rotation.set(0, i * 0.7 + time * 0.04, 0);
-      dummy.scale.set(h.scale, 1, h.scale);
+      dummy.scale.set(h.scale, hyCustom ? h.scale * 0.9 : 1, h.scale);
       dummy.updateMatrix();
       hyacinthInst.setMatrixAt(i, dummy.matrix);
     }
     hyacinthInst.instanceMatrix.needsUpdate = true;
+
+    // Gentle Mekong night breeze swaying the opening café hammocks from their top rope anchors
+    for (let i = 0; i < cafeHammockPivots.length; i++) {
+      cafeHammockPivots[i].rotation.x = Math.sin(time * 0.85 + i * 1.9) * 0.055;
+    }
+
+    // Update rigged 3D village dog skeletal animations
+    for (let i = 0; i < dogMixers.length; i++) {
+      dogMixers[i].update(dt);
+    }
 
     // Animate physical falling coconuts
     for (let i = 0; i < fallingCoconuts.length; i++) {
@@ -2401,6 +2525,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
 
     roadGhostRig.faceCameraY(cameraPos);
     roadGhostRig.setSway(time, true);
+    roadGhostRig.updateAnimation(dt);
     for (let i = 0; i < bananaGhosts.length; i++) {
       const bg = bananaGhosts[i];
       if (bg.group.visible) {
@@ -2410,10 +2535,13 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     }
     fakeHouse1Grandma.faceCameraY(cameraPos);
     fakeHouse1Grandma.setSway(time, fakeHouse1Grandma.group.visible);
+    fakeHouse1Grandma.updateAnimation(dt);
     fakeHouse2Ghost.faceCameraY(cameraPos);
     fakeHouse2Ghost.setSway(time, fakeHouse2Ghost.group.visible);
+    fakeHouse2Ghost.updateAnimation(dt);
     if (epilogueSilhouette.group.visible) {
       epilogueSilhouette.faceCameraY(cameraPos);
+      epilogueSilhouette.updateAnimation(dt);
     }
 
     if (processionProgress >= 0 && processionProgress <= 1) {
@@ -2424,7 +2552,13 @@ transformed.x += (slowSway + ghostShake) * topMask;`
         const endX = -6.5 - idx * 1.9;
         rig.group.position.x = THREE.MathUtils.lerp(startX, endX, processionProgress);
         rig.group.position.y = Math.sin(time * 2.5 + idx * 1.4) * 0.05;
-        rig.faceCameraY(cameraPos);
+        if (rig.is3DModel) {
+          // 3D walking ghost faces direction of travel (-X) while stepping across the road
+          rig.group.rotation.y = -Math.PI * 0.5;
+          rig.updateAnimation(dt);
+        } else {
+          rig.faceCameraY(cameraPos);
+        }
       }
     } else {
       for (let idx = 0; idx < processionRigs.length; idx++) {

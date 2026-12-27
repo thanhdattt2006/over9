@@ -96,6 +96,7 @@ export interface RuralTextureSet {
   jumpscareFakeGrandma: THREE.CanvasTexture;
   jumpscareBananaGhost: THREE.CanvasTexture;
   jumpscareNonLa: THREE.CanvasTexture;
+  jumpscareDarknessLure: THREE.CanvasTexture;
   canalDrownedFace: THREE.CanvasTexture;
 }
 
@@ -462,6 +463,7 @@ export function createRuralTextures(assets: AssetManager): RuralTextureSet {
   const jumpscareFakeGrandma = loadPS1PhotoTexture('./assets/generated/jumpscare_fake_grandma.jpg', 256);
   const jumpscareBananaGhost = loadPS1PhotoTexture('./assets/generated/jumpscare_banana_ghost.jpg', 256);
   const jumpscareNonLa = loadPS1PhotoTexture('./assets/generated/jumpscare_nonla.jpg', 256);
+  const jumpscareDarknessLure = loadPS1PhotoTexture('./assets/generated/jumpscare_darkness_lure.jpg', 256);
 
   const canalDrownedFace = loadBlackKeyedPS1Texture(
     assets.getImageUrl('canal_drowned_face', './assets/generated/canal_drowned_face.jpg'),
@@ -502,6 +504,7 @@ export function createRuralTextures(assets: AssetManager): RuralTextureSet {
     jumpscareFakeGrandma,
     jumpscareBananaGhost,
     jumpscareNonLa,
+    jumpscareDarknessLure,
     canalDrownedFace,
   };
 }

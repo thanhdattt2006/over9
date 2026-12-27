@@ -99,6 +99,7 @@ export class DelayedJumpscareDirector {
       case 'knock_bait':
         return 'nonla';
       case 'total_darkness':
+        return 'darkness_lure';
       case 'zero_flames':
       default:
         return 'ma_giau';
@@ -277,6 +278,14 @@ export class DelayedJumpscareDirector {
           camera.rotation.z = Math.sin(t * 48) * 0.09;
           upOffset = THREE.MathUtils.lerp(-0.14, 0.03, p);
           dist = THREE.MathUtils.lerp(0.38, 0.24, p);
+        } else if (this.archetype === 'darkness_lure') {
+          // MA DẮT ĐƯỜNG (7/7): Yanked abruptly toward the lantern face lunging out of pitch darkness!
+          const whipP = Math.min(1, t / 0.2);
+          camera.rotation.y = this.strikeStartYaw + THREE.MathUtils.lerp(0, -0.55, whipP);
+          camera.rotation.x = THREE.MathUtils.lerp(this.strikeStartPitch, -0.1, whipP);
+          camera.rotation.z = Math.sin(t * 46) * 0.14;
+          dist = THREE.MathUtils.lerp(0.46, 0.24, p);
+          upOffset = THREE.MathUtils.lerp(-0.1, 0.02, p);
         } else {
           dist = THREE.MathUtils.lerp(0.56, 0.27, Math.min(1, t / 0.4));
           camera.rotation.z = Math.sin(t * 36) * 0.11;

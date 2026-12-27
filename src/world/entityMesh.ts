@@ -6,8 +6,11 @@ import type { JumpscareArchetype } from '../game/types';
 
 export interface EntityRig {
   group: THREE.Group;
+  is3DModel: boolean;
   setSway: (time: number, active: boolean) => void;
   faceCameraY: (cameraPos: THREE.Vector3) => void;
+  updateAnimation: (dt: number) => void;
+  playClip: (name: string) => void;
 }
 
 export interface StrikeFaceRig {
@@ -30,7 +33,7 @@ export function createApparitionRig(
   assets: AssetManager,
   textures: RuralTextureSet,
   variant: ApparitionVariant,
-  options: { height?: number; hoverHeight?: number } = {}
+  options: { height?: number; hoverHeight?: number; defaultClip?: string } = {}
 ): EntityRig {
   const defaultH =
     variant === 'baba'
@@ -50,12 +53,31 @@ export function createApparitionRig(
     variant === 'baba' ? 'custom_ghost_grandma' : variant === 'nonla' ? 'custom_ghost_nonla' : '';
   const customModel = customSlot ? assets.cloneNormalized(customSlot, height) : null;
 
-  let isBillboard = false;
+  let is3DModel = false;
+  let mixer: THREE.AnimationMixer | null = null;
+  const actions = new Map<string, THREE.AnimationAction>();
+  let activeAction: THREE.AnimationAction | null = null;
+
   if (customModel) {
+    is3DModel = true;
     customModel.position.y = hoverY;
     group.add(customModel);
+
+    const clips = assets.getAnimations(customSlot);
+    if (clips.length > 0) {
+      mixer = new THREE.AnimationMixer(customModel);
+      for (const clip of clips) {
+        actions.set(clip.name.toLowerCase(), mixer.clipAction(clip));
+      }
+      const preferred = (options.defaultClip ?? 'idle').toLowerCase();
+      const firstAction =
+        actions.get(preferred) ?? actions.get('idle') ?? actions.values().next().value ?? null;
+      if (firstAction) {
+        firstAction.play();
+        activeAction = firstAction;
+      }
+    }
   } else {
-    isBillboard = true;
     const map =
       variant === 'baba'
         ? textures.apparitionBaBa
@@ -84,17 +106,30 @@ export function createApparitionRig(
       group.rotation.z = 0;
       return;
     }
-    group.rotation.z = Math.sin(time * 1.65) * 0.025;
+    group.rotation.z = Math.sin(time * 1.65) * (is3DModel ? 0.014 : 0.025);
   };
 
   const faceCameraY = (cameraPos: THREE.Vector3): void => {
-    if (!isBillboard) return;
     const dx = cameraPos.x - group.position.x;
     const dz = cameraPos.z - group.position.z;
     group.rotation.y = Math.atan2(dx, dz);
   };
 
-  return { group, setSway, faceCameraY };
+  const updateAnimation = (dt: number): void => {
+    if (mixer && group.visible) {
+      mixer.update(dt);
+    }
+  };
+
+  const playClip = (name: string): void => {
+    const next = actions.get(name.toLowerCase());
+    if (!next || next === activeAction) return;
+    if (activeAction) activeAction.fadeOut(0.2);
+    next.reset().fadeIn(0.2).play();
+    activeAction = next;
+  };
+
+  return { group, is3DModel, setSway, faceCameraY, updateAnimation, playClip };
 }
 
 /**
@@ -106,7 +141,7 @@ export function createApparitionRig(
  * - 'nonla'        : Gaunt hand lifting tattered conical hat (`jumpscare_nonla.jpg`)!
  * - 'ma_giau'      : Surrounding 3-face double-exposure ambush (`jumpscare_face_vhs.jpg` + flanking faces)!
  */
-export function createStrikeFaceRig(textures: RuralTextureSet): StrikeFaceRig {
+export function createStrikeFaceRig(assets: AssetManager, textures: RuralTextureSet): StrikeFaceRig {
   const group = new THREE.Group();
   group.visible = false;
 
@@ -133,20 +168,35 @@ export function createStrikeFaceRig(textures: RuralTextureSet): StrikeFaceRig {
   const mainFace = new THREE.Mesh(buildCurvedCard(0.56), faceMat);
   group.add(mainFace);
 
-  // Ma Da wet reaching drowned hands gripping screen edges from below
+  // Ma Da wet reaching drowned hands gripping screen edges from below (real Blender 3D mada_hands_pov.glb!)
   const maDaHands = new THREE.Group();
-  const handMat = createPS1Material({ color: 0x1d2925, unlit: true, fog: false });
-  for (const side of [-1, 1]) {
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.34, 0.06), handMat);
-    forearm.position.set(side * 0.24, -0.18, 0.06);
-    forearm.rotation.set(0.35, 0, -side * 0.32);
-    for (let f = -1; f <= 1; f++) {
-      const finger = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.11, 0.018), handMat);
-      finger.position.set(side * 0.22 + f * 0.024, 0.02, 0.08);
-      finger.rotation.set(-0.45, 0, -side * 0.18);
-      maDaHands.add(finger);
+  const realHands = assets.cloneNormalized('custom_mada_hands_pov', 0.44);
+  if (realHands) {
+    realHands.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        const mesh = o as THREE.Mesh;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const cloned = mats.map((m) => {
+          const src = m as THREE.MeshLambertMaterial;
+          return createPS1Material({
+            color: src.color ? src.color.clone().multiplyScalar(1.35) : 0x2a3b34,
+            unlit: true,
+            fog: false,
+          });
+        });
+        mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+      }
+    });
+    realHands.position.set(0, -0.34, 0.08);
+    maDaHands.add(realHands);
+  } else {
+    const handMat = createPS1Material({ color: 0x1d2925, unlit: true, fog: false });
+    for (const side of [-1, 1]) {
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.34, 0.06), handMat);
+      forearm.position.set(side * 0.24, -0.18, 0.06);
+      forearm.rotation.set(0.35, 0, -side * 0.32);
+      maDaHands.add(forearm);
     }
-    maDaHands.add(forearm);
   }
   maDaHands.visible = false;
   group.add(maDaHands);
@@ -194,6 +244,10 @@ export function createStrikeFaceRig(textures: RuralTextureSet): StrikeFaceRig {
       case 'nonla':
         faceMat.map = textures.jumpscareNonLa;
         faceMat.color.setHex(0xf2f0e6);
+        break;
+      case 'darkness_lure':
+        faceMat.map = textures.jumpscareDarknessLure;
+        faceMat.color.setHex(0xffe4bc);
         break;
       case 'ma_giau':
         faceMat.map = textures.jumpscareFace;
