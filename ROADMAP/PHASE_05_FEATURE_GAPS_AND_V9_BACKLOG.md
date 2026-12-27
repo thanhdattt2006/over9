@@ -10,7 +10,7 @@ Tài liệu tổng hợp **8 nhóm tính năng còn thiếu** được phân tí
 
 | Mức | Hạng mục | Tác động trải nghiệm | Độ khó |
 | :--- | :--- | :--- | :--- |
-| **P0** | 1. Bật lửa gas cũ dự phòng khi điện thoại cạn `0%` pin | Rất cao — Tránh kẹt tối đen khi hết pin, thêm cơ chế soi ma dân gian | Trung bình |
+| **P0** | ~~1. Bật lửa dự phòng khi điện thoại cạn `0%` pin~~ **(DONE)** | Rất cao — Tránh kẹt tối đen khi hết pin, thêm cơ chế soi ma dân gian (`vintage_lighter` CC0) | Trung bình |
 | **P0** | 2. Hệ thống Thể lực chạy (`Stamina`) ẩn không cần thanh HUD | Cao — Hết tình trạng giữ `Shift` chạy thẳng 720m né ma | Thấp |
 | **P0** | 3. Bộ sưu tập Kết cục (`Đã mở X/6 Kết cục`) lưu `localStorage` | Cao — Tăng động lực chơi lại để mở đủ 6 ending & 5 kiểu jumpscare | Thấp |
 | **P1** | 4. Giọng nói tiếng Việt miền Nam thật (Voice Acting / thì thầm rè) | Rất cao — Nâng độ chân thật của các câu gọi tên / hỏi đường / cuộc gọi giả | Trung bình |
