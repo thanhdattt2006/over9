@@ -22,6 +22,7 @@ import {
   type VHSIntensityPreset,
 } from './game/settings';
 import { ENDINGS, type DoomReason, type EndingType, type GamePhase } from './game/types';
+import { StaminaSystem } from './game/stamina';
 
 // === LOAD PERSISTED SETTINGS ===
 const settings: GameSettings = loadSettings();
@@ -72,6 +73,7 @@ const hud = new PhoneHUD();
 const fpsMonitor = new FPSMonitor();
 const trickster = new TricksterDirector();
 const jumpscareDirector = new DelayedJumpscareDirector();
+const stamina = new StaminaSystem();
 const assetManager = new AssetManager();
 
 hud.onMessagePushed = (msg) => {
@@ -94,6 +96,8 @@ let velZ = 0;
 let activeShake = 0;
 const PLAYER_RADIUS = 0.34;
 const EYE_HEIGHT = 1.65;
+const BASE_FOV = 72;
+let currentFov = BASE_FOV;
 
 let flashlightOn = true;
 let batteryPct = 25.0;
@@ -257,6 +261,13 @@ function startNewRun(): void {
   batteryPct = Number.isFinite(batParam) && urlParams.has('bat') ? THREE.MathUtils.clamp(batParam, 0, 100) : 25.0;
   flashlightOn = batteryPct > 0;
   batteryDeadNotified = batteryPct <= 0;
+  const stamParam = Number(urlParams.get('stamina'));
+  const initStamina =
+    Number.isFinite(stamParam) && urlParams.has('stamina') ? THREE.MathUtils.clamp(stamParam, 0, 100) : 100;
+  stamina.reset(initStamina);
+  currentFov = BASE_FOV;
+  camera.fov = BASE_FOV;
+  camera.updateProjectionMatrix();
   lastDread = 0.12;
   headBobPhase = 0;
   currentPromptAction = null;
@@ -525,6 +536,8 @@ const _desiredTarget = new THREE.Vector3();
 const _flashAim = new THREE.Vector3(0, 1.5, -8);
 const _audioCtxState = {
   isSprinting: false,
+  fatigue01: 0,
+  exhausted: false,
   onBridge: false,
   polePositionsZ: [] as number[],
   shrinePositions: [] as THREE.Vector3[],
@@ -551,6 +564,7 @@ function animate(): void {
 
   let dread = 0.16;
   let chill = 0.0;
+  let fatigue = 0.0;
   let trackingTear = 0.02;
   let flashEffect = 0.0;
   let negativeFlash = 0.0;
@@ -582,32 +596,47 @@ function animate(): void {
 
     let targetVx = 0;
     let targetVz = 0;
-    let isSprinting = false;
+    let forwardInput = 0;
+    let strafeInput = 0;
 
     if (!hud.phoneOpen) {
-      let forwardInput = 0;
-      let strafeInput = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) forwardInput += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) forwardInput -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) strafeInput += 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) strafeInput -= 1;
+    }
 
-      if (forwardInput !== 0 || strafeInput !== 0) {
-        const len = Math.hypot(forwardInput, strafeInput);
-        forwardInput /= len;
-        strafeInput /= len;
+    const hasMoveInput = forwardInput !== 0 || strafeInput !== 0;
+    const wantsSprint =
+      hasMoveInput && !hud.phoneOpen && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !inMud;
+    const stam = stamina.update(dt, wantsSprint, hasMoveInput, inMud);
+    const isSprinting = stam.canSprint;
+    fatigue = stam.fatigue01;
+    if (stam.justExhausted) {
+      audio.playExhaustionGasp();
+    }
 
-        isSprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !inMud;
-        const speed = (isSprinting ? 2.85 : 1.92) * (inMud ? 0.58 : 1.0);
+    if (hasMoveInput) {
+      const len = Math.hypot(forwardInput, strafeInput);
+      forwardInput /= len;
+      strafeInput /= len;
 
-        const fwdX = -Math.sin(yaw);
-        const fwdZ = -Math.cos(yaw);
-        const rightX = Math.cos(yaw);
-        const rightZ = -Math.sin(yaw);
+      const speed = (isSprinting ? 2.85 : 1.92) * stam.speedMultiplier * (inMud ? 0.58 : 1.0);
 
-        targetVx = (fwdX * forwardInput + rightX * strafeInput) * speed;
-        targetVz = (fwdZ * forwardInput + rightZ * strafeInput) * speed;
-      }
+      const fwdX = -Math.sin(yaw);
+      const fwdZ = -Math.cos(yaw);
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
+
+      targetVx = (fwdX * forwardInput + rightX * strafeInput) * speed;
+      targetVz = (fwdZ * forwardInput + rightZ * strafeInput) * speed;
+    }
+
+    const targetFov = isSprinting ? 75.5 : BASE_FOV;
+    if (Math.abs(currentFov - targetFov) > 0.02) {
+      currentFov = THREE.MathUtils.lerp(currentFov, targetFov, Math.min(1, dt * 7.5));
+      camera.fov = currentFov;
+      camera.updateProjectionMatrix();
     }
 
     // Smooth inertia damping removes jitter when starting/stopping or crossing mud shoulder
@@ -626,7 +655,9 @@ function animate(): void {
       }
     }
 
-    const bobY = moveSpeed > 0.15 ? Math.sin(headBobPhase) * 0.036 : Math.sin(elapsed * 1.4) * 0.007;
+    const chestHeave = fatigue > 0.22 ? Math.sin(elapsed * 4.4) * 0.011 * fatigue : 0;
+    const bobY =
+      (moveSpeed > 0.15 ? Math.sin(headBobPhase) * 0.036 : Math.sin(elapsed * 1.4) * 0.007) + chestHeave;
     const bobX = moveSpeed > 0.15 ? Math.cos(headBobPhase * 0.5) * 0.018 : 0;
     // Gently raise eye height by +0.24m when stepping onto Grandma's raised porch & living room!
     const porchLift =
@@ -777,6 +808,8 @@ function animate(): void {
       stalkerOut.lightningFlashIntensity
     );
     _audioCtxState.isSprinting = isSprinting;
+    _audioCtxState.fatigue01 = fatigue;
+    _audioCtxState.exhausted = stam.exhausted;
     _audioCtxState.onBridge = onBridge;
     _audioCtxState.polePositionsZ = world.polePositionsZ;
     _audioCtxState.shrinePositions = world.shrinePositions;
@@ -800,6 +833,12 @@ function animate(): void {
       hud,
       (endingType) => finishEnding(endingType)
     );
+
+    if (Math.abs(currentFov - BASE_FOV) > 0.02) {
+      currentFov = THREE.MathUtils.lerp(currentFov, BASE_FOV, Math.min(1, dt * 7.5));
+      camera.fov = currentFov;
+      camera.updateProjectionMatrix();
+    }
 
     phoneRig.setVisible(!seq.lockLook);
     lighterRig?.setVisible(!seq.lockLook);
@@ -926,6 +965,7 @@ function animate(): void {
   vhsPipeline.update(elapsed, {
     dread,
     chill,
+    fatigue,
     trackingTear,
     flash: flashEffect,
     negativeFlash,

@@ -191,6 +191,7 @@ export interface VHSPipeline {
       staticSnow: number;
       submergeTint?: number;
       eyelidBlackout?: number;
+      fatigue?: number;
       brightness: number;
       vhsIntensity: VHSIntensityPreset;
     }
@@ -271,7 +272,9 @@ export function createVHSPipeline(
     vhsPass.uniforms.uGrain.value = grain;
     vhsPass.uniforms.uScanlineAmt.value = scan;
     vhsPass.uniforms.uCrtCurve.value = curve;
-    vhsPass.uniforms.uVignette.value = 0.42 + params.dread * 0.3;
+    const fatigue = params.fatigue ?? 0;
+    const fatiguePulse = fatigue > 0.2 ? fatigue * (0.07 + 0.045 * Math.sin(time * 4.4)) : 0;
+    vhsPass.uniforms.uVignette.value = 0.42 + params.dread * 0.3 + fatiguePulse;
     vhsPass.uniforms.uChill.value = params.chill;
     vhsPass.uniforms.uFlash.value = params.flash;
     vhsPass.uniforms.uNegativeFlash.value = params.negativeFlash;

@@ -514,6 +514,8 @@ export class VHSSpatialAudioEngine {
     yangFlames: number,
     context?: {
       isSprinting?: boolean;
+      fatigue01?: number;
+      exhausted?: boolean;
       onBridge?: boolean;
       polePositionsZ?: number[];
       shrinePositions?: THREE.Vector3[];
@@ -568,16 +570,23 @@ export class VHSSpatialAudioEngine {
         // Progressively faster (2.05s -> 0.88s) & noticeably louder (0.22 -> 0.62) as unclean presence intensifies!
         this.breathTimer = Math.max(0.88, 2.05 - fearLevel * 1.12);
         this.playRealPlayerBreath(0.22 + fearLevel * 0.4, 0.95 + fearLevel * 0.2);
+        this.sprintBreathTimer = Math.max(this.sprintBreathTimer, 0.58);
       }
     }
 
-    // Realistic heavy sprint exertion breath while holding Shift
-    if (context?.isSprinting) {
+    // Realistic progressive sprint & post-sprint exhaustion breathing (real CC0 breathing_tired.wav!)
+    const fatigue = THREE.MathUtils.clamp(context?.fatigue01 ?? 0, 0, 1);
+    const isExhausted = Boolean(context?.exhausted);
+    if (context?.isSprinting || fatigue > 0.16) {
       this.sprintBreathTimer -= dt;
       if (this.sprintBreathTimer <= 0) {
-        this.sprintBreathTimer = 0.88;
-        this.playRealPlayerBreath(0.13, 1.06);
+        this.sprintBreathTimer = isExhausted ? 0.64 : THREE.MathUtils.lerp(0.96, 0.68, fatigue);
+        const gain = isExhausted ? 0.4 : THREE.MathUtils.lerp(0.11, 0.35, fatigue);
+        const rate = isExhausted ? 1.07 : THREE.MathUtils.lerp(1.01, 1.13, fatigue);
+        this.playTiredBreath(gain, rate, isExhausted ? 1.08 : 0.92);
       }
+    } else {
+      this.sprintBreathTimer = Math.min(this.sprintBreathTimer, 0.35);
     }
 
     if (this.natureMuted) return;
@@ -701,6 +710,34 @@ export class VHSSpatialAudioEngine {
     } else {
       this.playNervousBreath(gain * 0.4);
     }
+  }
+
+  /** Plays a heavy tired exertion breath prioritizing real CC0 `breathing_tired.wav`. */
+  private playTiredBreath(gain: number, rate = 1.0, duration = 0.95): void {
+    const pick = this.pickBankBuffer('breathing_tired') ?? this.pickBankBuffer('horror_breathing');
+    if (pick) {
+      const off = Math.random() * Math.max(0, pick.buf.duration - (duration + 0.3));
+      this.playBufferClip(pick.buf, {
+        bus: 'sfx',
+        gain,
+        rate: rate * (0.95 + Math.random() * 0.1),
+        offset: off,
+        duration,
+        filterType: 'lowpass',
+        filterFreq: 2950,
+        fadeIn: 0.06,
+        fadeOut: 0.24,
+      });
+    } else {
+      this.playNervousBreath(gain * 0.38);
+    }
+  }
+
+  /** Distinct deep winded exhale triggered the exact instant stamina hits 0%. */
+  public playExhaustionGasp(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    this.playTiredBreath(0.45, 0.96, 1.35);
+    this.sprintBreathTimer = 0.82;
   }
 
   /** Sharp electrical filament pop & 100Hz surge buzz when a haunted streetlamp flickers or blacks out! */

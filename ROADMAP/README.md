@@ -19,13 +19,13 @@ Bản đồ phát triển dài hạn của **HƠN CHÍN GIỜ** (Game kinh dị 
 | **Phase 2.95 (v8)** | *(Zalo Sạch, Pin 25%→0%, Dọn Sạn Quán, Đèn Hù & Deploy GH Pages)* | Bỏ `4G` trên từng tin nhắn Zalo; pin thật `25% → 0%` đồng bộ `[TAB]` & `phoneRig.ts` (`<=20%` vàng, `<=5%` đỏ, `0%` tắt đèn điện thoại); đổi sạch `"đèn pin"` → `"đèn điện thoại"`; dọn sạch sạn Quán Cà Phê Út Tư, Tạp Hóa Cô Ba & dời dừa vướng mái; sửa 4 cột đèn có ma sáng bình thường → tới gần `< 10.5m` chớp 4 nhịp hù **không trừ vía** rồi sáng lại bình thường; cấu hình deploy GitHub Pages + custom domain `https://over9.tdat.dev/` (`base: './'`) | **DONE** |
 | **Phase 3** | [PHASE_03_HORROR_AI_AND_ENDINGS.md](./PHASE_03_HORROR_AI_AND_ENDINGS.md) | Vòng lặp Xóm Ma Giấu kiểu P.T., tương tác vật phẩm dân gian (bật lửa/nhang), bảng sưu tầm Ending & chế độ Khó (Canh Ba) | **PLANNED** |
 | **Phase 4** | [PHASE_04_CUSTOM_ASSETS_AND_RELEASE.md](./PHASE_04_CUSTOM_ASSETS_AND_RELEASE.md) | Tích hợp custom `.glb` có xương (`AnimationMixer`), lồng tiếng miền Nam DSP, tối ưu đóng gói & phát hành | **PLANNED** |
-| **Phase 5 (v9+)** | [PHASE_05_FEATURE_GAPS_AND_V9_BACKLOG.md](./PHASE_05_FEATURE_GAPS_AND_V9_BACKLOG.md) | Backlog 8 nhóm tính năng (P0–P2): **P0.1 Bật lửa dự phòng 3D thật CC0 (`DONE`)**, P0.2 Stamina ẩn, P0.3 Bộ sưu tập Kết cục `X/6`, lồng tiếng miền Nam DSP, random vị trí nhà thật/giả kiểu P.T., cúi thấp (`Ctrl`/`C`), thắp nhang Miễu Ông Tà & chế độ `CANH BA` | **IN PROGRESS (P0.1 DONE)** |
+| **Phase 5 (v9+)** | [PHASE_05_FEATURE_GAPS_AND_V9_BACKLOG.md](./PHASE_05_FEATURE_GAPS_AND_V9_BACKLOG.md) | Backlog 8 nhóm tính năng (P0–P2): **P0.1 Bật lửa dự phòng 3D CC0 (`DONE`)**, **P0.2 Stamina ẩn (`DONE`)**, P0.3 Bộ sưu tập Kết cục `X/6`, lồng tiếng miền Nam DSP, random vị trí nhà thật/giả kiểu P.T., cúi thấp (`Ctrl`/`C`), thắp nhang Miễu Ông Tà & chế độ `CANH BA` | **IN PROGRESS (P0.1–P0.2 DONE)** |
 | **Phase 6 (Mobile)** | [PHASE_06_MOBILE_TOUCH_AND_RESPONSIVE.md](./PHASE_06_MOBILE_TOUCH_AND_RESPONSIVE.md) | Hỗ trợ chơi trực tiếp trên trình duyệt di động (iOS/Android): bộ điều khiển cảm ứng đa chạm (`TouchControls`), Responsive CSS (`100dvh` + `safe-area`), mặc định `216p` cho GPU mobile | **BACKLOG** |
 
 ---
 
 ## Kiến Trúc Cốt Lõi Hiện Tại (Không Phá Vỡ)
-- `src/main.ts` — Vòng lặp zero-GC, Pointer Lock, input, inertia movement, hệ thống pin `25%→0%`, query test (`?bat=`, `?z=`), kết nối directors & `#fps-monitor`.
+- `src/main.ts` — Vòng lặp zero-GC, Pointer Lock, input, inertia movement, hệ thống pin `25%→0%`, thể lực ẩn (`stamina.ts`), query test (`?bat=`, `?lighter=`, `?stamina=`, `?z=`), kết nối directors & `#fps-monitor`.
 - `src/render/vhsPass.ts` — True low-res `WebGLRenderTarget`, Bayer dithering, `uChroma <= 0.0025`, `uChill`, `uSubmergeTint`, `uEyelidBlackout`.
 - `src/render/skyDome.ts` — Vòm trời đêm 1 draw call có 2 lớp mây trôi FBM, sao mờ, trăng xuyên mây & chiếu sáng khi chớp trời.
 - `src/render/waterMaterial.ts` — Shader mặt nước kênh phù sa đen kịt gợn sóng phản chiếu ánh đèn & trăng.

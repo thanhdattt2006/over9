@@ -2,7 +2,7 @@
 
 > **Mục đích file này:** Cung cấp toàn bộ ngữ cảnh hiện tại, cấu trúc mã nguồn, tọa độ map, quy ước làm việc và các bước tiếp theo để **bất kỳ phiên chat mới nào** có thể tiếp quản ngay lập tức mà **không mất thông tin hay ảo giác**.
 >
-> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **P0.1 v9 — Bật lửa dự phòng 3D thật CC0 `[G]`**, sau v8 + Deploy lên `https://over9.tdat.dev/`)
+> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **P0.1 Bật lửa 3D CC0 `[G]`** + **P0.2 Stamina ẩn không HUD**, chuẩn bị P0.3 Bộ sưu tập Kết cục)
 
 ---
 
@@ -16,8 +16,8 @@
 | **GitHub Repo** | https://github.com/thanhdattt2006/over9 (nhánh `main`) |
 | **Live Production URL** | **https://over9.tdat.dev/** (GitHub Pages qua `.github/workflows/deploy-pages.yml`) |
 | **Stack** | Three.js `^0.172.0` · TypeScript `^5.7.3` (`strict`) · Vite `^6.1.0` · Native Web Audio API (HRTF + Convolver Reverb) |
-| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`246 kB`, `three` ~`529 kB`), **`cpu 1.7–3.7ms`**, **`41–71 DRAW`**, **`52.6k–75.1k tris`** (`< 80k` budget), **`0` console/WebGL/404 errors** |
-| **Trạng thái Git gần nhất** | `4229a2e` → `c269ce9` (GH Pages `base: './'` + workflow + `.gitignore`). Các thay đổi local chưa commit gồm tài liệu handoff/roadmap + **P0.1 Bật lửa dự phòng (`vintage_lighter` CC0 + 3 audio CC0 + `lighterRig.ts`)**. |
+| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`249 kB`, `three` ~`529 kB`), **`cpu 1.7–3.7ms`**, **`41–71 DRAW`**, **`52.6k–75.1k tris`** (`< 80k` budget), **`0` console/WebGL/404 errors** |
+| **Trạng thái Git gần nhất** | `4229a2e` → `c269ce9` (GH Pages) → `149e613` (handoff/mobile docs + auto-commit rule) → `928cd5e` (P0.1 backup lighter) → commit P0.2 hidden stamina trên nhánh `main` (chưa push). |
 
 ---
 
@@ -59,7 +59,8 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
   - 1 khung chat `Zalo · Ngoại` duy nhất, Ngoại thật nhắn không dấu, bỏ `4G` trên từng tin nhắn (chỉ giữ giờ; `4G` / `✕ Không có dịch vụ` chỉ nằm ở thanh trạng thái trên cùng).
   - Pin khởi điểm `25%` (`0.068%/s` khi bật đèn điện thoại, `0.008%/s` khi tắt) → `<= 20%` vàng, `<= 5%` đỏ, `0%` tự tắt đèn & chặn `F`/`TAB`, nhắc bấm `[G]` bật bật lửa dự phòng.
   - **Bật lửa dự phòng (`[G]`, `src/render/lighterRig.ts`):** Model 3D thật `vintage_lighter` (có slot override `custom/models/gas_lighter.glb`), tái sử dụng `phoneSpillLight` (`0` thêm `PointLight`), luân phiên với `[F]` giúp tiết kiệm pin; ngọn lửa shader texture lửa thật tự nghiêng về hướng ma gần nhất & chuyển **xanh lạnh** khi gần Nhà Giả / Ma Da / Ma Bụi Chuối (giữ cam ấm ở Nhà Ngoại Thật, bị gió lạnh Chó Tru / Ma Da thổi tắt tạm thời, giữ Stealth không báo trước trong False Relief).
-  - Hỗ trợ URL query test nhanh khi QA: `?bat=18`, `?bat=4`, `?bat=0`, `?lighter=1`, `?z=-592`, `?z=-668` (mặc định không có query là `z=3.0, bat=25`).
+  - **Thể lực chạy ẩn (`src/game/stamina.ts`, v9 P0.2):** Chạy nước rút tối đa ~`8.0s` (`12.5/s`), trễ hồi `0.95s`, đứng nghỉ hồi `22/s` / đi bộ hồi `13.5/s` / lội bùn hồi `10/s`, khóa chống spam `Shift` đến khi hồi `>= 28%`; truyền đạt 100% phi giao diện (0 thanh HUD) qua thở mệt CC0 `breathing_tired.wav`, FOV giãn `72° → 75.5°`, nhấp nhô lồng ngực & viền mắt mỏi nhẹ.
+  - Hỗ trợ URL query test nhanh khi QA: `?bat=18`, `?bat=4`, `?bat=0`, `?lighter=1`, `?stamina=0`, `?z=-592`, `?z=-668` (mặc định không có query là `z=3.0, bat=25, stamina=100`).
 
 ---
 
@@ -75,7 +76,7 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
 1. **Commit các file tài liệu/handoff mới cập nhật** (`AGENTS.md`, `HANDOFF.md`, `ROADMAP/*`) khi người dùng muốn đồng bộ lên GitHub.
 2. **[PHASE_05_FEATURE_GAPS_AND_V9_BACKLOG.md](./ROADMAP/PHASE_05_FEATURE_GAPS_AND_V9_BACKLOG.md) — Đề xuất v9 (Nhóm P0 tiếp theo):**
    - ~~**P0.1:** Bật lửa gas cũ dự phòng khi điện thoại cạn `0%` pin~~ → **DONE** (`lighterRig.ts` + `vintage_lighter` CC0 + 3 audio CC0 + cảm biến hướng ma & lửa xanh lạnh).
-   - **P0.2:** Thể lực chạy (`Stamina`) ẩn không cần HUD (thở dốc nặng khi sắp cạn, hết spam `Shift`).
+   - ~~**P0.2:** Thể lực chạy (`Stamina`) ẩn không cần HUD~~ → **DONE** (`stamina.ts` + thở mệt CC0 `breathing_tired.wav` + FOV kick + viền mắt mỏi + hysteresis `>= 28%`).
    - **P0.3:** Bộ sưu tập Kết cục (`Đã mở X/6 Kết cục`) lưu `localStorage` ngay Menu.
    - **P1:** Giọng nói miền Nam xử lý DSP, Random vị trí Nhà Thật/Giả & dị tượng P.T., Cúi thấp (`Ctrl`/`C`) + auto-pause/mute khi Alt-Tab + Brightness Calibration, Thắp nhang Miễu Ông Tà & chế độ `CANH BA`.
 3. **[PHASE_06_MOBILE_TOUCH_AND_RESPONSIVE.md](./ROADMAP/PHASE_06_MOBILE_TOUCH_AND_RESPONSIVE.md) — Làm sau khi Desktop hoàn thiện:**
