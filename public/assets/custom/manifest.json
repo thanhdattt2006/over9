@@ -3,8 +3,8 @@
   "models": {
     "ghost_grandma": "./assets/custom/models/ghost_grandma.glb",
     "ghost_nonla": "./assets/custom/models/ghost_nonla.glb",
+    "ghost_banana": "./assets/custom/models/ghost_banana.glb",
     "stray_dog": "./assets/custom/models/stray_dog.glb",
-    "scarecrow": null,
     "gas_lighter": null,
     "smartphone_pov": "./assets/custom/models/smartphone_pov.glb",
     "mada_hands_pov": "./assets/custom/models/mada_hands_pov.glb",
@@ -30,7 +30,6 @@
     "lighter_burn": null
   },
   "video": {
-    "jumpscare_cut": null,
-    "ending_camera_drop": null
+    "jumpscare_cut": null
   }
 }

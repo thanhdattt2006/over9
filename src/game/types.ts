@@ -7,7 +7,6 @@ export type DoomReason =
   | 'answered_zalo_call'
   | 'zero_flames'
   | 'knock_bait'
-  | 'ma_da_drag'
   | 'ma_da_hole'
   | 'ma_da_broken_rail'
   | 'ma_da_rail_break'
@@ -34,14 +33,22 @@ export type EndingType =
   | 'darkness_lost';
 
 /** Horror display clock runs 5x faster than real time (5 in-game seconds = 1 real second). */
-export const CLOCK_TIME_SCALE = 5;
+const CLOCK_TIME_SCALE = 5;
+let _lastClockStep = -1;
+const _clockCache = { full: '21:07:00', short: '21:07' };
 
-export function formatHorrorClock(elapsedRealSec: number): { full: string; short: string } {
-  const totalSec = 21 * 3600 + 7 * 60 + Math.floor(Math.max(0, elapsedRealSec) * CLOCK_TIME_SCALE);
-  const hh = String(Math.floor(totalSec / 3600) % 24).padStart(2, '0');
-  const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-  const ss = String(totalSec % 60).padStart(2, '0');
-  return { full: `${hh}:${mm}:${ss}`, short: `${hh}:${mm}` };
+export function formatHorrorClock(elapsedRealSec: number): { readonly full: string; readonly short: string } {
+  const step = Math.floor(Math.max(0, elapsedRealSec) * CLOCK_TIME_SCALE);
+  if (step !== _lastClockStep) {
+    _lastClockStep = step;
+    const totalSec = 21 * 3600 + 7 * 60 + step;
+    const hh = String(Math.floor(totalSec / 3600) % 24).padStart(2, '0');
+    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    _clockCache.full = `${hh}:${mm}:${ss}`;
+    _clockCache.short = `${hh}:${mm}`;
+  }
+  return _clockCache;
 }
 
 export interface PhoneMessage {
@@ -51,8 +58,6 @@ export interface PhoneMessage {
   /** Optional corrupted accented version that silently overwrites an old unaccented note when dread/flames drop! */
   corruptedText?: string;
   timeLabel: string;
-  isFake: boolean;
-  signalLabel: string;
   /** Centered gray Zalo-style system event (e.g. "Ngoại đã thu hồi một tin nhắn") */
   isSystemNotice?: boolean;
 }
@@ -60,9 +65,8 @@ export interface PhoneMessage {
 /**
  * Authentic Pre-Game Zalo Chat History from Ngoại (100% UNACCENTED Southern rural grandmother texting!).
  * Hidden Horror Tells embedded naturally in the chat:
- * - REAL Ngoại ALWAYS texts WITHOUT Vietnamese diacritics (không dấu) & simple Mekong phrasing.
+ * - REAL Ngoại ALWAYS texts WITHOUT Vietnamese diacritics (không dấu) & brief Mekong phrasing.
  * - FAKE Ghost impostor texts WITH PERFECT Vietnamese diacritics & formal phrasing!
- * - Hidden lore warnings about Cầu Kênh 4 broken planks, thằng Út xóm trên last week, and a recalled message!
  */
 export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
@@ -70,50 +74,38 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
     sender: 'Ngoại',
     text: 'con oi may gio roi chua ve nua',
     timeLabel: '20:47',
-    isFake: false,
-    signalLabel: '▮▮▮▯ 4G',
   },
   {
     id: 'hist_2',
     sender: 'Ngoại',
     text: 'cau kenh 4 gay van voi lan can roi di ne ra dung nhin xuong nuoc',
     timeLabel: '20:48',
-    isFake: false,
-    signalLabel: '▮▮▮▯ 4G',
   },
   {
     id: 'hist_3',
     sender: 'Ngoại',
-    text: 'qua bai mo voi bui chuoi hot dung dung lai nghe khoc cung ke di thang luon',
+    text: 'qua bai mo voi bui chuoi dung dung lai nghe thay am thanh gi thi ke di thang ve luon',
     timeLabel: '20:51',
-    isFake: false,
-    signalLabel: '▮▮▮▯ 4G',
   },
   {
     id: 'hist_recalled',
     sender: 'Hệ thống',
     text: 'Ngoại đã thu hồi một tin nhắn',
     timeLabel: '20:56',
-    isFake: false,
-    signalLabel: '',
     isSystemNotice: true,
   },
   {
     id: 'hist_rule_1',
     sender: 'Ngoại',
-    text: 'qua 9 gio roi ve lien di nghe ai keu dung quay dau dung tra loi',
+    text: 'qua 9 gio roi ve lien di, co nghe ai keu cung dung quay dau voi tra loi',
     corruptedText: 'Nghe Ngoại kêu sau lưng nhớ quay đầu lại coi không thôi đi lạc con ơi.',
     timeLabel: '21:01',
-    isFake: false,
-    signalLabel: '▮▮▮▯ 4G',
   },
   {
     id: 'hist_rule_2',
     sender: 'Ngoại',
-    text: 'thay do cung hay gi rot ngoai duong dung dung vo',
+    text: 'thay do cung hay do duoi dat dung co lum bay ba',
     timeLabel: '21:03',
-    isFake: false,
-    signalLabel: '▮▮▮▯ 4G',
   },
   {
     id: 'hist_rule_3',
@@ -121,8 +113,6 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
     text: 'nha minh cong dong den vang co ban thien nha nao mo cong den trang dung buoc vo',
     corruptedText: 'Ngoại mở sẵn cổng đèn trắng chờ ngoài sân rồi, vô liền đi con.',
     timeLabel: '21:05',
-    isFake: false,
-    signalLabel: '▮▮▮▯ 4G',
   },
 ];
 

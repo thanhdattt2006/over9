@@ -51,7 +51,13 @@ export function createApparitionRig(
   const group = new THREE.Group();
 
   const customSlot =
-    variant === 'baba' ? 'custom_ghost_grandma' : variant === 'nonla' ? 'custom_ghost_nonla' : '';
+    variant === 'baba'
+      ? 'custom_ghost_grandma'
+      : variant === 'nonla'
+        ? 'custom_ghost_nonla'
+        : variant === 'banana'
+          ? 'custom_ghost_banana'
+          : '';
   const customModel = customSlot ? assets.cloneNormalized(customSlot, height) : null;
 
   let is3DModel = false;
@@ -159,13 +165,14 @@ export function createApparitionRig(
 }
 
 /**
- * Multi-Archetype Beat 4 Close-Up Strike Rig (v6):
- * Dynamically switches between 5 completely distinct ghost horror portraits & 3D strike attachments:
- * - 'ma_da'        : Bloated drowned river corpse (`jumpscare_mada.jpg`) + 2 grabbing wet hands!
- * - 'fake_grandma' : Hollow-eyed smiling impostor (`jumpscare_fake_grandma.jpg`) with head-tilt snap!
- * - 'banana_ghost' : Weeping woman parting torn banana leaves (`jumpscare_banana_ghost.jpg`)!
- * - 'nonla'        : Gaunt hand lifting tattered conical hat (`jumpscare_nonla.jpg`)!
- * - 'ma_giau'      : Surrounding 3-face double-exposure ambush (`jumpscare_face_vhs.jpg` + flanking faces)!
+ * Multi-Archetype Close-Up Jumpscare Strike Rig (7 distinct horror portraits & 3D attachments):
+ * - 'ma_da'          : Bloated drowned river corpse (`jumpscare_mada.jpg`) + Blender 3D grabbing hands
+ * - 'fake_grandma'   : Hollow-eyed smiling impostor (`jumpscare_fake_grandma.jpg`) with head-tilt snap
+ * - 'banana_ghost'   : Weeping woman parting torn banana leaves (`jumpscare_banana_ghost.jpg`)
+ * - 'nonla'          : Gaunt hand lifting tattered conical hat (`jumpscare_nonla.jpg`)
+ * - 'nonla_faceless' : Eyeless/noseless toothed grin (`jumpscare_nonla_faceless.jpg`)
+ * - 'darkness_lure'  : Lantern-lit shadowy silhouette (`jumpscare_darkness_lure.jpg`)
+ * - 'ma_giau'        : Surrounding 3-face double-exposure ambush (`jumpscare_face_vhs.jpg` + flanking faces)
  */
 export function createStrikeFaceRig(assets: AssetManager, textures: RuralTextureSet): StrikeFaceRig {
   const group = new THREE.Group();

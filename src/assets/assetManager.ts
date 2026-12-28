@@ -105,10 +105,6 @@ export class AssetManager {
     return applyPS1VertexSnap(lambert);
   }
 
-  public hasModel(id: string): boolean {
-    return this.modelTemplates.has(id);
-  }
-
   public getAnimations(id: string): THREE.AnimationClip[] {
     return this.modelAnimations.get(id) ?? [];
   }
@@ -135,21 +131,15 @@ export class AssetManager {
    * Clones a preloaded GLTF/GLB model (using SkeletonUtils.clone when rigged so Armature & AnimationMixer work!),
    * normalizes its height in meters, and shifts its base cleanly to y = 0 centered on X/Z.
    */
-  public cloneNormalized(id: string, targetHeight: number, subNodeName?: string): THREE.Group | null {
+  public cloneNormalized(id: string, targetHeight: number): THREE.Group | null {
     const template = this.modelTemplates.get(id);
     if (!template) return null;
 
-    let source: THREE.Object3D = template;
-    if (subNodeName) {
-      const found = template.getObjectByName(subNodeName);
-      if (found) source = found;
-    }
-
     let hasSkinned = false;
-    source.traverse((o) => {
+    template.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) hasSkinned = true;
     });
-    const clone = hasSkinned ? cloneSkinned(source) : source.clone(true);
+    const clone = hasSkinned ? cloneSkinned(template) : template.clone(true);
     clone.position.set(0, 0, 0);
     clone.rotation.set(0, 0, 0);
     clone.scale.set(1, 1, 1);
@@ -172,10 +162,6 @@ export class AssetManager {
 
   public getImageUrl(slot: string, fallbackUrl: string): string {
     return this.customManifest.images[slot] || fallbackUrl;
-  }
-
-  public getAudioUrl(slot: string): string | null {
-    return this.customManifest.audio[slot] || null;
   }
 
   public getVideoUrl(slot: string): string | null {

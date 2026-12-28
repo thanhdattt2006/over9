@@ -5,6 +5,7 @@ import { createNightSkyDome } from '../render/skyDome';
 import { createSignTexture, type RuralTextureSet } from '../assets/textures';
 import type { AssetManager } from '../assets/assetManager';
 import { createApparitionRig, type EntityRig } from './entityMesh';
+import { MAP_LAYOUT } from './worldLayout';
 
 export interface BoxCollider {
   id: string;
@@ -52,7 +53,6 @@ export interface InteractablePoint {
   label: string;
   isBait?: boolean;
   consumed?: boolean;
-  mesh?: THREE.Object3D;
 }
 
 export interface BridgeHazardZone {
@@ -66,7 +66,6 @@ export interface BridgeHazardZone {
 
 export interface FallingCoconutActor {
   mesh: THREE.Mesh;
-  triggerZ: number;
   state: 'ready' | 'falling' | 'landed';
   velY: number;
   rollTimer: number;
@@ -144,8 +143,14 @@ export interface SouthernWorld {
   ) => void;
 }
 
-export const WORLD_LENGTH = 720;
-export const TRUE_HOUSE_Z = -674;
+export const TRUE_HOUSE_Z = MAP_LAYOUT.TRUE_HOUSE_Z;
+
+function compareRankedLights(
+  a: { vl: VirtualLight; distSq: number },
+  b: { vl: VirtualLight; distSq: number }
+): number {
+  return a.distSq - b.distSq;
+}
 
 /**
  * Seamless profiled Southern delta embankment terrain (ZERO gaps, ZERO blue flat sheets!):
@@ -222,8 +227,6 @@ function buildSculptedCoconutPalmGeometries(): {
   trunkGeo: THREE.BufferGeometry;
   nutsGeo: THREE.BufferGeometry;
   crownGeo: THREE.BufferGeometry;
-  tipX: number;
-  tipY: number;
 } {
   const H = 9.4;
   // 1. S-Curved Trunk with flared root base & ring ridges
@@ -366,7 +369,7 @@ function buildSculptedCoconutPalmGeometries(): {
   crownGeo.setIndex(fIndices);
   crownGeo.computeVertexNormals();
 
-  return { trunkGeo, nutsGeo, crownGeo, tipX, tipY };
+  return { trunkGeo, nutsGeo, crownGeo };
 }
 
 export function buildSouthernWorld(
@@ -511,8 +514,8 @@ export function buildSouthernWorld(
   colliders.push({ id: 'left_limit_1', minX: -5, maxX: -2.65, minZ: -290, maxZ: 10, solid: true });
   colliders.push({ id: 'left_limit_2', minX: -5, maxX: -2.65, minZ: -696, maxZ: -300, solid: true });
   // Right boundary (opens ONLY at Fake House #1 -593..-607, Fake House #2 -631..-645, True House -667..-681)
-  const f1Z = -600;
-  const f2Z = -638;
+  const f1Z = MAP_LAYOUT.FAKE_HOUSE_1_Z;
+  const f2Z = MAP_LAYOUT.FAKE_HOUSE_2_Z;
   const tZ = TRUE_HOUSE_Z;
   colliders.push({ id: 'right_limit_1', minX: 2.65, maxX: 5, minZ: f1Z + 7, maxZ: 10, solid: true });
   colliders.push({ id: 'right_limit_2', minX: 2.65, maxX: 5, minZ: f2Z + 7, maxZ: f1Z - 7, solid: true });
@@ -912,8 +915,8 @@ transformed.z += breeze * 0.45 * swayMask;`
   // 2 Physical Falling Coconut Reflex Traps in the Coconut Grove!
   const coconutGeo = new THREE.DodecahedronGeometry(0.18, 0);
   const fallingCoconuts: FallingCoconutActor[] = [
-    { mesh: new THREE.Mesh(coconutGeo, coconutMat), triggerZ: -148, state: 'ready', velY: 0, rollTimer: 0, landX: 0.7, landZ: -146 },
-    { mesh: new THREE.Mesh(coconutGeo, coconutMat), triggerZ: -186, state: 'ready', velY: 0, rollTimer: 0, landX: -0.7, landZ: -184 },
+    { mesh: new THREE.Mesh(coconutGeo, coconutMat), state: 'ready', velY: 0, rollTimer: 0, landX: 0.7, landZ: -146 },
+    { mesh: new THREE.Mesh(coconutGeo, coconutMat), state: 'ready', velY: 0, rollTimer: 0, landX: -0.7, landZ: -184 },
   ];
   for (const fc of fallingCoconuts) {
     fc.mesh.visible = false;
@@ -929,8 +932,8 @@ transformed.z += breeze * 0.45 * swayMask;`
   const crossMat = createPS1Material({ color: 0x3b3834 });
   const insulMat = createPS1Material({ color: 0x868c8e });
   // 12 lamps spaced cleanly across the ~700m dark route (+3 safe oasis lamps at -62, -206, -536 to reward light conservation!)
-  const polePositionsZ = [-18, -62, -102, -168, -206, -268, -334, -398, -486, -536, -586, -654];
-  const hauntedPoleZs = new Set([-102, -168, -398, -586]);
+  const polePositionsZ = [...MAP_LAYOUT.POLE_POSITIONS_Z];
+  const hauntedPoleZs = new Set<number>(MAP_LAYOUT.HAUNTED_POLE_ZS);
   const poleIndexByZ = new Map<number, number>();
 
   polePositionsZ.forEach((pz, idx) => {
@@ -994,6 +997,7 @@ transformed.z += breeze * 0.45 * swayMask;`
       const isBananaPole = pz === -398;
       ghostUnderPole = createApparitionRig(assets, textures, isBananaPole ? 'banana' : 'tall_shadow', {
         height: isBananaPole ? 1.72 : 2.02,
+        defaultClip: isBananaPole ? 'WeepIdle' : 'Idle',
       });
       ghostUnderPole.group.position.set(ghostBaseX, 0, pz - 0.55);
       ghostUnderPole.group.visible = false;
@@ -1130,11 +1134,10 @@ transformed.z += breeze * 0.45 * swayMask;`
 
   interactables.push({
     id: 'bait_key',
-    position: new THREE.Vector3(-0.9, 0.2, -84),
+    position: new THREE.Vector3(MAP_LAYOUT.BAIT_KEY_X, 0.2, MAP_LAYOUT.BAIT_KEY_Z),
     radius: 2.2,
     label: '[E] Lượm chùm chìa khóa',
     isBait: true,
-    mesh: baitItemMesh,
   });
 
   // Grounded Rice-Field Watch Hut (`x = 8.4, z = -72`)
@@ -1629,14 +1632,15 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   banInstB.count = bIdx;
   root.add(banInstA, banInstB);
 
-  // Dedicated Ma Bụi Chuối figures (mud-stained pale white áo bà ba + wet hair) lurking in banana leaves!
+  // Dedicated 3D Ma Bụi Chuối figures (ghost_banana.glb — 2-form WeepIdle -> LungeGrab!) lurking in banana leaves!
   const bananaGhosts: EntityRig[] = [];
-  for (const [gx, gz] of [
-    [-3.15, -386],
-    [3.15, -414],
-  ] as Array<[number, number]>) {
-    const bg = createApparitionRig(assets, textures, 'banana', { height: 1.72, hoverHeight: 0.02 });
-    bg.group.position.set(gx, -0.1, gz);
+  for (const spot of MAP_LAYOUT.BANANA_GHOSTS) {
+    const bg = createApparitionRig(assets, textures, 'banana', {
+      height: 1.72,
+      hoverHeight: 0.02,
+      defaultClip: 'WeepIdle',
+    });
+    bg.group.position.set(spot.x, -0.1, spot.z);
     bg.group.visible = false;
     root.add(bg.group);
     bananaGhosts.push(bg);
@@ -1649,9 +1653,9 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     const rig = createApparitionRig(assets, textures, procTypes[i], {
       height: procTypes[i] === 'tall_shadow' ? 1.98 : 1.78,
       hoverHeight: procTypes[i] === 'nonla' ? 0.04 : 0.1,
-      defaultClip: procTypes[i] === 'nonla' ? 'Walk' : 'Idle',
+      defaultClip: procTypes[i] === 'nonla' ? 'Walk' : procTypes[i] === 'banana' ? 'WeepIdle' : 'Idle',
     });
-    rig.group.position.set(8 + i * 2.0, 0, -442 - (i % 2) * 0.7);
+    rig.group.position.set(8 + i * 2.0, 0, MAP_LAYOUT.CHO_TRU_Z - (i % 2) * 0.7);
     rig.group.visible = false;
     root.add(rig.group);
     processionRigs.push(rig);
@@ -2353,7 +2357,15 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     resetFakeHouseGates();
     setDarknessLure(false);
     bananaRustlePos.set(999, 0, 999);
-    for (const bg of bananaGhosts) bg.group.visible = false;
+    for (let i = 0; i < bananaGhosts.length; i++) {
+      const bg = bananaGhosts[i];
+      const spot = MAP_LAYOUT.BANANA_GHOSTS[i];
+      bg.group.visible = false;
+      bg.group.position.set(spot.x, -0.1, spot.z);
+      bg.group.scale.set(1, 1, 1);
+      bg.setHorrorForm(false);
+      bg.playClip('WeepIdle', { forceRestart: true });
+    }
     for (const fc of fallingCoconuts) {
       fc.state = 'ready';
       fc.velY = 0;
@@ -2573,23 +2585,14 @@ transformed.x += (slowSway + ghostShake) * topMask;`
               const stepOffset = flash1 ? 0 : flash2 ? 0.38 : 0.54;
               sl.ghostUnderPole.group.position.x = sl.ghostBaseX + stepOffset;
               sl.ghostUnderPole.faceCameraY(cameraPos);
+              sl.ghostUnderPole.updateAnimation(dt);
             }
-          }
-        } else {
-          const strobe = Math.sin(time * 38 + i * 3) * Math.sin(time * 11 + i) > 0.15;
-          sl.halo.visible = strobe;
-          sl.vLight.strobeMult = strobe ? 1.15 : 0.06;
-          (sl.bulb.material as THREE.MeshBasicMaterial).color.setHex(strobe ? 0xffe29e : 0x2d2418);
-          if (sl.ghostUnderPole) {
-            const showGhost = sl.ghostFlashEnabled && strobe && Math.sin(time * 6.5) > 0.35;
-            sl.ghostUnderPole.group.visible = showGhost;
-            if (showGhost) sl.ghostUnderPole.faceCameraY(cameraPos);
           }
         }
       }
     }
 
-    // Assign 4 nearest active virtual lights to the 4 physical pooled PointLights
+    // Assign 4 nearest active virtual lights to the 4 physical pooled PointLights (zero-GC comparator!)
     for (let i = 0; i < rankedLights.length; i++) {
       const item = rankedLights[i];
       const vl = item.vl;
@@ -2601,7 +2604,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
         item.distSq = dx * dx + dz * dz;
       }
     }
-    rankedLights.sort((a, b) => a.distSq - b.distSq);
+    rankedLights.sort(compareRankedLights);
 
     for (let i = 0; i < lightPool.length; i++) {
       const pl = lightPool[i];
@@ -2615,12 +2618,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
       if (vl.flickerMode === 'soft_flame') {
         mult = 0.9 + Math.sin(time * 9 + vl.flickerPhase) * 0.1;
       } else if (vl.flickerMode === 'haunted_strobe') {
-        mult =
-          vl.strobeMult !== undefined
-            ? vl.strobeMult
-            : Math.sin(time * 38 + vl.flickerPhase) * Math.sin(time * 11 + vl.flickerPhase) > 0.15
-              ? 1.15
-              : 0.06;
+        mult = vl.strobeMult ?? 1.0;
       }
       pl.position.copy(vl.pos);
       pl.color.setHex(vl.color);
@@ -2637,6 +2635,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
       if (bg.group.visible) {
         bg.faceCameraY(cameraPos);
         bg.setSway(time + i, true);
+        bg.updateAnimation(dt);
       }
     }
     fakeHouse1Grandma.faceCameraY(cameraPos);

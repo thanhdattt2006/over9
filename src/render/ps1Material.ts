@@ -6,7 +6,6 @@ import * as THREE from 'three';
  */
 export const ps1Globals = {
   uSnapRes: { value: new THREE.Vector2(260, 195) },
-  uWobbleIntensity: { value: 1.0 },
 };
 
 export function setPS1DreadWobble(dread: number): void {
@@ -14,7 +13,6 @@ export function setPS1DreadWobble(dread: number): void {
   const x = Math.round(280 - clamped * 115);
   const y = Math.round(210 - clamped * 85);
   ps1Globals.uSnapRes.value.set(x, y);
-  ps1Globals.uWobbleIntensity.value = 1.0 + clamped * 0.6;
 }
 
 export interface PS1MaterialOptions {

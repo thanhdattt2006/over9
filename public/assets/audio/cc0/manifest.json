@@ -44,9 +44,6 @@
   "splash_heavy_b": [
     "./assets/audio/cc0/splash_heavy_b.wav"
   ],
-  "sand_footsteps": [
-    "./assets/audio/cc0/sand_footsteps.mp3"
-  ],
   "lighter_flick": [
     "./assets/audio/cc0/lighter_flick.mp3"
   ],

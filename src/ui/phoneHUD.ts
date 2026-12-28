@@ -65,10 +65,23 @@ export class PhoneHUD {
     this.messages = INITIAL_NGOAI_CHAT.map((m) => ({ ...m }));
     this.corruptedRules = false;
     this.isOpen = false;
+    this.subtitleTimeout = 0;
+    this.toastTimeout = 0;
+    this.lastVhsClock = '';
+    this.lastPhoneClock = '';
+    this.lastClockGlitch = false;
+    this.lastSignal = -1;
+    this.lastBattery = -1;
+    this.lastPrompt = '';
+    this.lastPromptBait = false;
     this.lastGhostTyping = false;
     this.phoneModalEl.classList.remove('open');
-    this.endingOverlayEl.classList.remove('visible');
+    this.endingOverlayEl.classList.remove('visible', 'true-ending');
     this.toastEl.classList.remove('visible');
+    this.vhsClockEl.classList.remove('glitched');
+    this.phoneClockEl.classList.remove('glitched');
+    this.phoneSignalEl.classList.remove('no-service');
+    this.phoneBatteryEl.classList.remove('bat-warn', 'bat-crit');
     this.subtitleEl.textContent = '';
     this.subtitleEl.classList.remove('visible', 'eerie');
     this.promptEl.textContent = '';
@@ -194,7 +207,7 @@ export class PhoneHUD {
     }
   }
 
-  public showEnding(ending: EndingInfo, stats: { yangFlames: number; rulesBroken: number; elapsedSec: number }): void {
+  public showEnding(ending: EndingInfo, stats: { yangFlames: number; elapsedSec: number }): void {
     this.setHudVisible(false);
     this.toastEl.classList.remove('visible');
     this.subtitleEl.classList.remove('visible');

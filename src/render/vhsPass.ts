@@ -17,7 +17,6 @@ export const RetroVHSShader = {
     uChill: { value: 0.0 },
     uFlash: { value: 0.0 },
     uNegativeFlash: { value: 0.0 },
-    uStaticSnow: { value: 0.0 },
     uSubmergeTint: { value: 0.0 },
     uEyelidBlackout: { value: 0.0 },
     uBrightness: { value: 1.08 },
@@ -42,7 +41,6 @@ export const RetroVHSShader = {
     uniform float uChill;
     uniform float uFlash;
     uniform float uNegativeFlash;
-    uniform float uStaticSnow;
     uniform float uSubmergeTint;
     uniform float uEyelidBlackout;
     uniform float uBrightness;
@@ -157,13 +155,6 @@ export const RetroVHSShader = {
         col = mix(col * vec3(0.45, 0.85, 0.78), canalMurk, clamp(uSubmergeTint * 0.72, 0.0, 0.9));
       }
 
-      if (uStaticSnow > 0.001) {
-        float snow = rand(vec2(floor(vUv.x * 320.0), floor(vUv.y * 180.0)) + floor(uTime * 48.0));
-        float bar = smoothstep(0.08, 0.0, abs(fract(vUv.y + uTime * 1.4) - 0.5));
-        vec3 staticCol = vec3(snow * 0.42 + bar * 0.25);
-        col = mix(col, staticCol, clamp(uStaticSnow, 0.0, 1.0));
-      }
-
       // Human POV consciousness blackout / eyelids closing smoothly from top & bottom + edges!
       if (uEyelidBlackout > 0.005) {
         float lid = abs(vUv.y - 0.5) * 2.0;
@@ -188,7 +179,6 @@ export interface VHSPipeline {
       trackingTear: number;
       flash: number;
       negativeFlash: number;
-      staticSnow: number;
       submergeTint?: number;
       eyelidBlackout?: number;
       fatigue?: number;
@@ -278,7 +268,6 @@ export function createVHSPipeline(
     vhsPass.uniforms.uChill.value = params.chill;
     vhsPass.uniforms.uFlash.value = params.flash;
     vhsPass.uniforms.uNegativeFlash.value = params.negativeFlash;
-    vhsPass.uniforms.uStaticSnow.value = params.staticSnow;
     vhsPass.uniforms.uSubmergeTint.value = params.submergeTint ?? 0.0;
     vhsPass.uniforms.uEyelidBlackout.value = params.eyelidBlackout ?? 0.0;
     vhsPass.uniforms.uBrightness.value = params.brightness;

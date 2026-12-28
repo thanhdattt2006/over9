@@ -9,12 +9,16 @@ import { createApparitionRig, type EntityRig } from './entityMesh';
  * - Parallel Invisible Rice Rustler (synced wading steps)
  * - Heat Lightning exposing 6 frozen figures stepping closer on pulse 2!
  */
+const LIGHTNING_ZONES = [-66, -286, -496, -612] as const;
+
 export class PaddyStalkerSystem {
   private readonly peeker: EntityRig;
   private peekerState: 'hidden' | 'peeking' | 'spotted_freeze' | 'ducking' = 'hidden';
   private peekerTimer = 0;
   private peekerSpotIndex = 0;
   private peekerBaseX = 0;
+  private peekerBaseY = -0.32;
+  private readonly _out = { lightningFlashIntensity: 0 };
   // Spots across Open Paddy, Coconut Grove (Ma Vườn Dừa behind trunks!), Cemetery, and Hamlet edge
   private readonly peekerSpots: Array<{ pos: THREE.Vector3; style: 'duck' | 'sidestep' }> = [
     { pos: new THREE.Vector3(-7.6, -0.32, -40), style: 'duck' },
@@ -115,6 +119,7 @@ export class PaddyStalkerSystem {
         this.peekerState = 'peeking';
         this.peekerTimer = 0;
         this.peekerBaseX = spot.pos.x;
+        this.peekerBaseY = spot.pos.y;
         this.peeker.group.position.copy(spot.pos);
         this.peeker.group.visible = true;
       }
@@ -147,7 +152,7 @@ export class PaddyStalkerSystem {
         const pushDir = this.peekerBaseX < 0 ? -1 : 1;
         this.peeker.group.position.x = THREE.MathUtils.lerp(this.peekerBaseX, this.peekerBaseX + pushDir * 2.4, t);
       } else {
-        this.peeker.group.position.y = THREE.MathUtils.lerp(-0.32, -2.2, t);
+        this.peeker.group.position.y = THREE.MathUtils.lerp(this.peekerBaseY, -2.2, t);
       }
       if (this.peekerTimer >= 0.34) {
         this.peeker.group.visible = false;
@@ -171,9 +176,8 @@ export class PaddyStalkerSystem {
     }
 
     // === 3. HEAT LIGHTNING ACROSS OPEN STRETCHES (Paddy, Cemetery, Hamlet!) ===
-    const lightningZones = [-66, -286, -496, -612];
-    for (let idx = 0; idx < lightningZones.length; idx++) {
-      const lz = lightningZones[idx];
+    for (let idx = 0; idx < LIGHTNING_ZONES.length; idx++) {
+      const lz = LIGHTNING_ZONES[idx];
       if (!this.triggeredLightningZones.has(idx) && playerPos.z < lz && playerPos.z > lz - 6) {
         this.triggeredLightningZones.add(idx);
         this.lightningActive = true;
@@ -222,6 +226,7 @@ export class PaddyStalkerSystem {
       }
     }
 
-    return { lightningFlashIntensity };
+    this._out.lightningFlashIntensity = lightningFlashIntensity;
+    return this._out;
   }
 }

@@ -15,7 +15,6 @@ export interface LighterLightOutput {
   intensity: number;
   distance: number;
   decay: number;
-  gasPct: number;
   justLowGasWarning: boolean;
   justRanOutOfGas: boolean;
   justSnuffedByYin: boolean;
@@ -104,8 +103,7 @@ export class InHandLighterRig {
     colorHex: 0xff9234,
     intensity: 0,
     distance: 9.4,
-    decay: 1.38,
-    gasPct: DEFAULT_START_GAS,
+    decay: 1.36,
     justLowGasWarning: false,
     justRanOutOfGas: false,
     justSnuffedByYin: false,
@@ -317,10 +315,6 @@ export class InHandLighterRig {
     return this.raised;
   }
 
-  public get gas(): number {
-    return this.gasPct;
-  }
-
   public get isOutOfGas(): boolean {
     return this.gasPct <= 0;
   }
@@ -339,11 +333,22 @@ export class InHandLighterRig {
     this.coldBlueLerp = 0;
     this.sparkTimer = 0;
     this.consecutiveMisfires = 0;
+    this.lastYaw = 0;
+    this.yawVelSmooth = 0;
+    this._bendSmooth.set(0, 0);
     this.sparkPoints.visible = false;
+    this.flameGroup.visible = false;
     this.flameUniforms.uStrength.value = 0;
+    this.flameUniforms.uColdBlue.value = 0;
+    this.flameUniforms.uBend.value.set(0, 0);
     this.group.position.copy(this.stowedPos);
     this.group.visible = false;
     if (this.hingeNode) this.hingeNode.rotation.z = 0;
+    if (this.hammerNode) this.hammerNode.rotation.z = 0;
+    if (this.flintNode) this.flintNode.rotation.z = 0;
+    for (let i = 0; i < this.bodyMaterials.length; i++) {
+      this.bodyMaterials[i].emissive.setHex(0x000000);
+    }
   }
 
   public setVisible(visible: boolean): void {
@@ -361,7 +366,7 @@ export class InHandLighterRig {
    * - Yang === 2    : 50% flint misfire chance (capped at 2 in a row) + short 3.5-4.5s unstable burn window
    * - Yang === 3    : reliable ignition while gas lasts
    */
-  public strikeIgnite(_dread: number, yangFlames: number): LighterStrikeResult {
+  public strikeIgnite(yangFlames: number): LighterStrikeResult {
     this.raised = true;
     this.group.visible = true;
     this.flintSpinVel = 34.0;
@@ -456,7 +461,6 @@ export class InHandLighterRig {
     this._outLight.justRanOutOfGas = false;
     this._outLight.justSnuffedByYin = false;
     this._outLight.justSnuffedByYangOne = false;
-    this._outLight.gasPct = this.gasPct;
 
     // Track horizontal camera turn inertia so flame trails behind quick head turns
     let dYaw = params.yaw - this.lastYaw;
@@ -475,7 +479,6 @@ export class InHandLighterRig {
         this._outLight.justSnuffedByYangOne = true;
       } else {
         this.gasPct = Math.max(0, this.gasPct - GAS_DRAIN_PER_SEC * dt);
-        this._outLight.gasPct = this.gasPct;
         if (!this.lowGasWarned && this.gasPct <= LOW_GAS_THRESHOLD && this.gasPct > 0) {
           this.lowGasWarned = true;
           this._outLight.justLowGasWarning = true;
@@ -636,7 +639,7 @@ export class InHandLighterRig {
       Math.sin(time * 18.7) * 0.07 +
       Math.sin(time * 31.3) * 0.05 +
       (this.coldBlueLerp > 0.25 ? Math.sin(time * 27.0) * 0.09 * this.coldBlueLerp : 0);
-    const sparkFlash = this.sparkTimer > 0 ? (this.sparkTimer / 0.24) * 0.8 : 0;
+    const sparkFlash = this.sparkTimer > 0 ? (this.sparkTimer / 0.16) * 0.8 : 0;
 
     this._tmpColor.copy(this._warmEmissive).lerp(this._coldEmissive, this.coldBlueLerp);
     const bodyGlow = Math.max(this.flameStrength * flicker, sparkFlash * 0.75);

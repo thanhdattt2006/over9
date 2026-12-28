@@ -39,6 +39,7 @@
 - `water_hyacinth.glb` (196 tris) — Instanced 3D canal water hyacinth rosettes (*lục bình Cầu Kênh 4*)
 - `ghost_nonla.glb` (3,000 tris total across dual forms, rigged `BowIdle`/`LookUpGrin`/`Walk`/`Idle`) — Photo-projected 2-form 3D conical-hat figure (realistic muddy farmer disguise → bone-white faceless grin horror form)
 - `ghost_grandma.glb` (3,264 tris total across dual forms, rigged `Wave`/`Idle`/`HorrorLunge`) — Photo-projected 2-form 3D impostor grandmother (warm kind Mekong grandma disguise → crooked-neck black-eyed grinning horror form)
+- `ghost_banana.glb` (2,340 tris total across dual forms, rigged `WeepIdle`/`LungeGrab`) — Photo-projected 2-form 3D *Ma Bụi Chuối* figure (hunched weeping woman in mud-stained pale *áo bà ba* → red-eyed screaming open-mouth horror form lunging forward with 10 pale clawed fingers)
 - `stray_dog.glb` (1,320 tris, rigged `Idle`) — Photo-projected sitting 3D Vietnamese *chó cỏ* village dog (warm golden-tan coat with red collar at Grandma's yard; dark mud-coated with eerie pale eyes near Chó Tru)
 
 ## 6. Optional User Custom Drop-Zone (`public/assets/custom/`)

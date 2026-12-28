@@ -9,8 +9,8 @@ const SLOTS = {
   models: [
     'ghost_grandma',
     'ghost_nonla',
+    'ghost_banana',
     'stray_dog',
-    'scarecrow',
     'gas_lighter',
     'smartphone_pov',
     'mada_hands_pov',
@@ -30,7 +30,7 @@ const SLOTS = {
     'lighter_flick',
     'lighter_burn',
   ],
-  video: ['jumpscare_cut', 'ending_camera_drop'],
+  video: ['jumpscare_cut'],
 };
 
 async function scanCategory(cat, keys) {

@@ -5,13 +5,12 @@ import type { JumpscareArchetype } from '../game/types';
 type CC0AudioManifest = Record<string, string[]>;
 
 /**
- * Sample-Backed 3D Spatial Horror Audio Engine (v6 — Real CC0 Recordings + Night Reverb):
- * - Loads 38 verified CC0 real recorded clips (`public/assets/audio/cc0/manifest.json`) with seamless fallback
+ * Sample-Backed 3D Spatial Horror Audio Engine (Real CC0 Recordings + Night Reverb):
+ * - Loads 40 active CC0 real recorded clips (`public/assets/audio/cc0/manifest.json`) with seamless fallback
  * - Outdoor wet-night ConvolverNode reverb gives ghostly crying, moans, howls & thunder true distance & soul
  * - Multi-variation real recorded footsteps across 4 surfaces (`dirt`, `mud`, `wood` + creak, `tile`)
  * - Reactive Player Fear Breathing System (`triggerPlayerStartle`): sharp startled intake gasp + shaky panting
- *   whenever the player spots an apparition, hears a falling coconut, sees lightning figures, or faces Ma Da!
- * - 5 bespoke real-recorded horror strike signatures matching all 5 ghost jumpscare archetypes!
+ * - 7 bespoke real-recorded horror strike signatures matching all 7 ghost jumpscare archetypes!
  */
 export class VHSSpatialAudioEngine {
   private ctx: AudioContext | null = null;
@@ -59,6 +58,7 @@ export class VHSSpatialAudioEngine {
   private uncleanExposure = 0;
   private startleCooldown = 0;
   private lastFootstepIdx = -1;
+  private readonly pendingTimeouts = new Set<number>();
 
   private natureMuted = false;
   private initialized = false;
@@ -66,6 +66,37 @@ export class VHSSpatialAudioEngine {
   private ambienceVol = 0.85;
   private sfxVol = 0.9;
   private pendingCustomUrls: Record<string, string | null> = {};
+
+  private scheduleTimeout(fn: () => void, ms: number): void {
+    const id = window.setTimeout(() => {
+      this.pendingTimeouts.delete(id);
+      fn();
+    }, ms);
+    this.pendingTimeouts.add(id);
+  }
+
+  public clearScheduledTimers(): void {
+    for (const id of this.pendingTimeouts) {
+      window.clearTimeout(id);
+    }
+    this.pendingTimeouts.clear();
+  }
+
+  public reset(): void {
+    this.clearScheduledTimers();
+    this.adrenalineTimer = 0;
+    this.adrenalineIntensity = 0;
+    this.uncleanExposure = 0;
+    this.startleCooldown = 0;
+    this.heartbeatTimer = 0;
+    this.breathTimer = 1.5;
+    this.sprintBreathTimer = 0;
+    this.eerieSighTimer = 19.0;
+    this.setLighterBurnLoop(false);
+    this.setSubBassPressure(0);
+    this.setNatureSilence(false);
+    this.restoreHorrorBus();
+  }
 
   public initFromAssets(assets: AssetManager): void {
     this.pendingCustomUrls = { ...assets.customManifest.audio };
@@ -810,9 +841,9 @@ export class VHSSpatialAudioEngine {
 
     // 2. Real CC0 eerie scare sting layered smoothly so the apparition hits hard psychologically!
     const sting =
-      this.pickBankBuffer('horror_sting') ??
-      this.pickBankBuffer('creepy_moan') ??
-      this.pickBankBuffer('monster_growl');
+      this.pickBankBuffer('evil_screech') ??
+      this.pickBankBuffer('ghost_moan') ??
+      this.pickBankBuffer('ghost_cry');
     if (sting) {
       this.playBufferClip(sting.buf, {
         bus: 'horror',
@@ -1552,7 +1583,7 @@ export class VHSSpatialAudioEngine {
     if (ignited) {
       const ignite = this.pickBankBuffer('lighter_ignite');
       if (ignite) {
-        window.setTimeout(() => {
+        this.scheduleTimeout(() => {
           this.playBufferClip(ignite.buf, {
             bus: 'sfx',
             gain: 0.32,
@@ -1712,7 +1743,7 @@ export class VHSSpatialAudioEngine {
       const dist = THREE.MathUtils.lerp(5.8, 0.75, i / (steps - 1));
       const pos = playerPos.clone().addScaledVector(this._tmpBack, dist);
       pos.y = 0.2;
-      window.setTimeout(() => {
+      this.scheduleTimeout(() => {
         const pick = this.pickBankBuffer('footstep_real');
         if (pick) {
           this.playBufferClip(pick.buf, {
@@ -1985,11 +2016,6 @@ export class VHSSpatialAudioEngine {
       nGain.connect(this.sfxGain);
       noise.start(now, 0, 0.58);
     }
-  }
-
-  /** Backward-compatible wrapper */
-  public playDelayedJumpscareStrike(): void {
-    this.playGhostJumpscareStrike('nonla');
   }
 
   private playCafeRadioPhrase(proximity: number): void {

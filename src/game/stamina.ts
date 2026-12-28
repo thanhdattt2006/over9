@@ -12,7 +12,6 @@ export interface StaminaFrameOutput {
   fatigue01: number;
   exhausted: boolean;
   justExhausted: boolean;
-  value: number;
 }
 
 const MAX_STAMINA = 100;
@@ -38,7 +37,6 @@ export class StaminaSystem {
     fatigue01: 0,
     exhausted: false,
     justExhausted: false,
-    value: MAX_STAMINA,
   };
 
   public reset(initialValue = MAX_STAMINA): void {
@@ -111,7 +109,6 @@ export class StaminaSystem {
     this.out.fatigue01 = Math.max(0, Math.min(1, this.fatigueSmooth));
     this.out.exhausted = this.exhausted;
     this.out.justExhausted = justExhausted;
-    this.out.value = this.value;
     return this.out;
   }
 }

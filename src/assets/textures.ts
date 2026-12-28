@@ -65,7 +65,6 @@ function loadCrunchedCC0(
 export interface RuralTextureSet {
   concreteRoad: THREE.CanvasTexture;
   mudGround: THREE.CanvasTexture;
-  bark: THREE.CanvasTexture;
   palmTrunkBark: THREE.CanvasTexture;
   corrugatedTin: THREE.CanvasTexture;
   plasterWall: THREE.CanvasTexture;
@@ -81,7 +80,6 @@ export interface RuralTextureSet {
   tvWindow: THREE.CanvasTexture;
   shutterDoor: THREE.CanvasTexture;
   tombStele: THREE.CanvasTexture;
-  moonSoft: THREE.CanvasTexture;
   riceStalks: THREE.CanvasTexture;
   nipaPalm: THREE.CanvasTexture;
   coconutFrond: THREE.CanvasTexture;
@@ -167,7 +165,6 @@ export function createSignTexture(
 export function createRuralTextures(assets: AssetManager): RuralTextureSet {
   const concreteRoad = loadCrunchedCC0('./assets/cc0/concrete_floor_02.jpg', [82, 78, 72], 160, 1, 28, 0.68);
   const mudGround = loadCrunchedCC0('./assets/cc0/brown_mud_02.jpg', [46, 42, 34], 160, 14, 48, 0.64);
-  const bark = loadCrunchedCC0('./assets/cc0/bark_brown_02.jpg', [62, 50, 40], 128, 1, 6, 0.68);
 
   // Authentic ringed coconut palm trunk bark (real CC0 photo bark + horizontal coconut growth rings & damp moss!)
   const [pbC, pbCtx] = makeCanvas(128, 256);
@@ -377,19 +374,6 @@ export function createRuralTextures(assets: AssetManager): RuralTextureSet {
   tombStele.wrapS = THREE.ClampToEdgeWrapping;
   tombStele.wrapT = THREE.ClampToEdgeWrapping;
 
-  // Soft diffused hazy night moon behind clouds (no harsh neon disk!)
-  const [moonC, moonCtx] = makeCanvas(128, 128);
-  const moonGrad = moonCtx.createRadialGradient(64, 64, 4, 64, 64, 60);
-  moonGrad.addColorStop(0, 'rgba(182, 198, 220, 0.82)');
-  moonGrad.addColorStop(0.24, 'rgba(140, 162, 192, 0.45)');
-  moonGrad.addColorStop(0.55, 'rgba(54, 74, 104, 0.16)');
-  moonGrad.addColorStop(1, 'rgba(10, 16, 26, 0.0)');
-  moonCtx.fillStyle = moonGrad;
-  moonCtx.fillRect(0, 0, 128, 128);
-  const moonSoft = toPS1Texture(moonC, 1, 1);
-  moonSoft.wrapS = THREE.ClampToEdgeWrapping;
-  moonSoft.wrapT = THREE.ClampToEdgeWrapping;
-
   const riceStalks = loadBlackKeyedPS1Texture('./assets/generated/rice_stalks.jpg', {
     size: 256,
     lumaLow: 16,
@@ -475,7 +459,6 @@ export function createRuralTextures(assets: AssetManager): RuralTextureSet {
   return {
     concreteRoad,
     mudGround,
-    bark,
     palmTrunkBark,
     corrugatedTin,
     plasterWall,
@@ -491,7 +474,6 @@ export function createRuralTextures(assets: AssetManager): RuralTextureSet {
     tvWindow,
     shutterDoor,
     tombStele,
-    moonSoft,
     riceStalks,
     nipaPalm,
     coconutFrond,

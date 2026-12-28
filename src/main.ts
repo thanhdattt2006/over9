@@ -77,7 +77,7 @@ const stamina = new StaminaSystem();
 const assetManager = new AssetManager();
 
 hud.onMessagePushed = (msg) => {
-  phoneRig.notifySms(msg.text, msg.isFake);
+  phoneRig.notifySms(msg.text);
 };
 
 let world: SouthernWorld | null = null;
@@ -102,7 +102,7 @@ let currentFov = BASE_FOV;
 let flashlightOn = true;
 let batteryPct = 25.0;
 let batteryDeadNotified = false;
-let lastDread = 0.12;
+let lastSignalBars = 3;
 let lastLockMovement = false;
 let lastSpeedMult = 1.0;
 let lastEyeOffset = 0.0;
@@ -243,9 +243,7 @@ function startNewRun(): void {
 
   audio.unlock();
   audio.setVolumes(settings.masterVolume, settings.ambienceVolume, settings.sfxVolume);
-  audio.restoreHorrorBus();
-  audio.setNatureSilence(false);
-  audio.setSubBassPressure(0);
+  audio.reset();
   audio.playTapeStartClick();
 
   const urlParams = new URLSearchParams(window.location.search);
@@ -259,6 +257,9 @@ function startNewRun(): void {
   pitch = -0.02;
   camera.position.copy(playerPos);
   camera.rotation.set(pitch, yaw, 0);
+  fog.density = 0.056;
+  _flashAim.set(0, 1.5, startZ - 12);
+  stepSoundCooldown = 0;
 
   const batParam = Number(urlParams.get('bat'));
   batteryPct = Number.isFinite(batParam) && urlParams.has('bat') ? THREE.MathUtils.clamp(batParam, 0, 100) : 25.0;
@@ -276,7 +277,7 @@ function startNewRun(): void {
   currentFov = BASE_FOV;
   camera.fov = BASE_FOV;
   camera.updateProjectionMatrix();
-  lastDread = 0.12;
+  lastSignalBars = 3;
   lastLockMovement = false;
   lastSpeedMult = 1.0;
   lastEyeOffset = 0.0;
@@ -294,11 +295,11 @@ function startNewRun(): void {
   stalker.reset();
   jumpscareDirector.reset(world, strikeRig);
   lighterRig?.reset(initGas);
-  audio.setLighterBurnLoop(false);
+  phoneRig.reset(batteryPct);
 
   if (urlParams.get('lighter') === '1' && lighterRig) {
     flashlightOn = false;
-    lighterRig.strikeIgnite(0, initFlames);
+    lighterRig.strikeIgnite(initFlames);
   }
 
   phase = 'playing';
@@ -326,13 +327,13 @@ function finishEnding(endingType: EndingType): void {
   phoneRig.setVisible(false);
   lighterRig?.setVisible(false);
   phoneSpillLight.intensity = 0;
+  audio.clearScheduledTimers();
   audio.setLighterBurnLoop(false);
   audio.silenceAllHorror();
   audio.setSubBassPressure(0);
   audio.setNatureSilence(endingType !== 'true_home');
   hud.showEnding(ENDINGS[endingType], {
     yangFlames: trickster.yangFlames,
-    rulesBroken: trickster.rulesBroken,
     elapsedSec: trickster.elapsedSec,
   });
 }
@@ -430,7 +431,7 @@ function toggleLighter(): void {
       flashlightOn = false;
       audio.playFlashlightClick();
     }
-    const res = lighterRig.strikeIgnite(lastDread, trickster.yangFlames);
+    const res = lighterRig.strikeIgnite(trickster.yangFlames);
     audio.playLighterFlick(res.ignited);
     if (res.outOfGas) {
       hud.showSubtitle(
@@ -511,27 +512,28 @@ const handleResize = (): void => {
 window.addEventListener('resize', handleResize);
 document.addEventListener('fullscreenchange', handleResize);
 
+function canStandAt(nx: number, nz: number): boolean {
+  if (!world) return false;
+  const cols = world.colliders;
+  for (let i = 0; i < cols.length; i++) {
+    const c = cols[i];
+    if (!c.solid) continue;
+    if (
+      nx + PLAYER_RADIUS > c.minX &&
+      nx - PLAYER_RADIUS < c.maxX &&
+      nz + PLAYER_RADIUS > c.minZ &&
+      nz - PLAYER_RADIUS < c.maxZ
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function moveWithCollision(dx: number, dz: number): void {
   if (!world) return;
-  const cols = world.colliders;
-  const tryMove = (nx: number, nz: number): boolean => {
-    for (let i = 0; i < cols.length; i++) {
-      const c = cols[i];
-      if (!c.solid) continue;
-      if (
-        nx + PLAYER_RADIUS > c.minX &&
-        nx - PLAYER_RADIUS < c.maxX &&
-        nz + PLAYER_RADIUS > c.minZ &&
-        nz - PLAYER_RADIUS < c.maxZ
-      ) {
-        return false;
-      }
-    }
-    return true;
-  };
-
-  if (tryMove(playerPos.x + dx, playerPos.z)) playerPos.x += dx;
-  if (tryMove(playerPos.x, playerPos.z + dz)) playerPos.z += dz;
+  if (canStandAt(playerPos.x + dx, playerPos.z)) playerPos.x += dx;
+  if (canStandAt(playerPos.x, playerPos.z + dz)) playerPos.z += dz;
 }
 
 // === ASYNC BOOTSTRAP (LIGHTWEIGHT <3MB ASSETS -> LOADS IN ~1 SECOND!) ===
@@ -581,6 +583,40 @@ const _stalkerCbs = {
   },
 };
 
+const _lighterParams = {
+  walkBob: 0,
+  isMoving: false,
+  moveSpeed: 0,
+  yaw: 0,
+  dread: 0.12,
+  yangFlames: 3,
+  phoneOpen: false,
+  spiritHint: null as import('./render/lighterRig').LighterSpiritHint | null,
+};
+const _phoneParams = {
+  walkBob: 0,
+  isMoving: false,
+  dread: 0.12,
+  yangFlames: 3,
+  phoneOpen: false,
+  flashlightOn: true,
+  clock: '21:07',
+  signalBars: 3,
+  batteryPct: 25,
+};
+const _vhsParams = {
+  dread: 0.16,
+  chill: 0,
+  fatigue: 0,
+  trackingTear: 0.02,
+  flash: 0,
+  negativeFlash: 0,
+  submergeTint: 0,
+  eyelidBlackout: 0,
+  brightness: settings.brightness,
+  vhsIntensity: settings.vhsIntensity,
+};
+
 function animate(): void {
   requestAnimationFrame(animate);
   const frameStart = performance.now();
@@ -595,7 +631,6 @@ function animate(): void {
   let trackingTear = 0.02;
   let flashEffect = 0.0;
   let negativeFlash = 0.0;
-  let staticSnow = 0.0;
   let submergeTint = 0.0;
   let eyelidBlackout = 0.0;
   let processionProgress = -1;
@@ -767,7 +802,7 @@ function animate(): void {
     );
 
     dread = dirResult.dread;
-    lastDread = dread;
+    lastSignalBars = dirResult.signalBars;
     lastLockMovement = dirResult.lockMovement;
     lastSpeedMult = dirResult.speedMultiplier;
     lastEyeOffset = THREE.MathUtils.lerp(lastEyeOffset, dirResult.eyeHeightOffset, Math.min(1, dt * 10));
@@ -793,18 +828,15 @@ function animate(): void {
       hud.showSubtitle('Gió lạnh thổi tắt ngọn lửa...', 2.5, true);
     }
 
-    const lighterOut = lighterRig
-      ? lighterRig.update(dt, elapsed, camera, {
-          walkBob: headBobPhase,
-          isMoving: moveSpeed > 0.15,
-          moveSpeed,
-          yaw,
-          dread,
-          yangFlames: trickster.yangFlames,
-          phoneOpen: hud.phoneOpen,
-          spiritHint: dirResult.spiritHint,
-        })
-      : null;
+    _lighterParams.walkBob = headBobPhase;
+    _lighterParams.isMoving = moveSpeed > 0.15;
+    _lighterParams.moveSpeed = moveSpeed;
+    _lighterParams.yaw = yaw;
+    _lighterParams.dread = dread;
+    _lighterParams.yangFlames = trickster.yangFlames;
+    _lighterParams.phoneOpen = hud.phoneOpen;
+    _lighterParams.spiritHint = dirResult.spiritHint;
+    const lighterOut = lighterRig ? lighterRig.update(dt, elapsed, camera, _lighterParams) : null;
 
     if (lighterOut?.justLowGasWarning) {
       hud.showSubtitle('Ngọn lửa yếu hẳn, chập chờn... hột quẹt sắp cạn gas.', 2.8, false);
@@ -863,17 +895,16 @@ function animate(): void {
     currentPromptAction = dirResult.activePromptAction;
 
     phoneRig.setIncomingCall(dirResult.incomingFakeCall && batteryPct > 0);
-    phoneRig.update(dt, elapsed, {
-      walkBob: headBobPhase,
-      isMoving: moveSpeed > 0.15,
-      dread,
-      yangFlames: trickster.yangFlames,
-      phoneOpen: hud.phoneOpen,
-      flashlightOn,
-      clock: dirResult.phoneClockText,
-      signalBars: dirResult.signalBars,
-      batteryPct,
-    });
+    _phoneParams.walkBob = headBobPhase;
+    _phoneParams.isMoving = moveSpeed > 0.15;
+    _phoneParams.dread = dread;
+    _phoneParams.yangFlames = trickster.yangFlames;
+    _phoneParams.phoneOpen = hud.phoneOpen;
+    _phoneParams.flashlightOn = flashlightOn;
+    _phoneParams.clock = dirResult.phoneClockText;
+    _phoneParams.signalBars = dirResult.signalBars;
+    _phoneParams.batteryPct = batteryPct;
+    phoneRig.update(dt, elapsed, _phoneParams);
 
     world.update(
       dt,
@@ -911,7 +942,7 @@ function animate(): void {
       world,
       audio,
       hud,
-      (endingType) => finishEnding(endingType)
+      finishEnding
     );
 
     if (Math.abs(currentFov - BASE_FOV) > 0.02) {
@@ -920,40 +951,7 @@ function animate(): void {
       camera.updateProjectionMatrix();
     }
 
-    phoneRig.setVisible(!seq.lockLook);
-    lighterRig?.setVisible(!seq.lockLook);
-    if (seq.lockLook) {
-      audio.setLighterBurnLoop(false);
-      phoneSpillLight.intensity = 0.0;
-    } else {
-      const lighterOut = lighterRig
-        ? lighterRig.update(dt, elapsed, camera, {
-            walkBob: headBobPhase,
-            isMoving: keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD'),
-            moveSpeed: 1.9,
-            yaw,
-            dread: 0.08,
-            yangFlames: 3,
-            phoneOpen: false,
-            spiritHint: null,
-          })
-        : null;
-      audio.setLighterBurnLoop(Boolean(lighterRig?.isLit), 0.15);
-      if (lighterOut && lighterOut.active) {
-        phoneSpillLight.position.set(-0.16, -0.04, -0.78);
-        phoneSpillLight.color.setHex(lighterOut.colorHex);
-        phoneSpillLight.intensity = lighterOut.intensity;
-        phoneSpillLight.distance = lighterOut.distance;
-        phoneSpillLight.decay = lighterOut.decay;
-      } else {
-        phoneSpillLight.position.set(0.18, -0.1, -0.35);
-        phoneSpillLight.color.setHex(0xaec4db);
-        phoneSpillLight.intensity = flashlightOn && batteryPct > 0 ? 4.5 : 0.0;
-        phoneSpillLight.distance = 12.0;
-        phoneSpillLight.decay = 1.35;
-      }
-    }
-
+    let doomMoving = false;
     if (!seq.lockMovement && !isPaused) {
       let forwardInput = 0;
       let strafeInput = 0;
@@ -962,6 +960,7 @@ function animate(): void {
       if (keys.has('KeyD') || keys.has('ArrowRight')) strafeInput += 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) strafeInput -= 1;
       if (forwardInput !== 0 || strafeInput !== 0) {
+        doomMoving = true;
         const len = Math.hypot(forwardInput, strafeInput);
         forwardInput /= len;
         strafeInput /= len;
@@ -985,6 +984,37 @@ function animate(): void {
       camera.position.set(playerPos.x, EYE_HEIGHT + Math.sin(headBobPhase) * 0.025, playerPos.z);
     }
 
+    phoneRig.setVisible(!seq.lockLook);
+    lighterRig?.setVisible(!seq.lockLook);
+    if (seq.lockLook) {
+      audio.setLighterBurnLoop(false);
+      phoneSpillLight.intensity = 0.0;
+    } else {
+      _lighterParams.walkBob = headBobPhase;
+      _lighterParams.isMoving = doomMoving;
+      _lighterParams.moveSpeed = doomMoving ? 1.9 : 0;
+      _lighterParams.yaw = yaw;
+      _lighterParams.dread = seq.dreadOverride ?? 0.25;
+      _lighterParams.yangFlames = trickster.yangFlames;
+      _lighterParams.phoneOpen = false;
+      _lighterParams.spiritHint = null;
+      const lighterOut = lighterRig ? lighterRig.update(dt, elapsed, camera, _lighterParams) : null;
+      audio.setLighterBurnLoop(Boolean(lighterRig?.isLit), doomMoving ? 0.25 : 0.1);
+      if (lighterOut && lighterOut.active) {
+        phoneSpillLight.position.set(-0.16, -0.04, -0.78);
+        phoneSpillLight.color.setHex(lighterOut.colorHex);
+        phoneSpillLight.intensity = lighterOut.intensity;
+        phoneSpillLight.distance = lighterOut.distance;
+        phoneSpillLight.decay = lighterOut.decay;
+      } else {
+        phoneSpillLight.position.set(0.18, -0.1, -0.35);
+        phoneSpillLight.color.setHex(0xaec4db);
+        phoneSpillLight.intensity = flashlightOn && batteryPct > 0 ? 4.5 : 0.0;
+        phoneSpillLight.distance = 12.0;
+        phoneSpillLight.decay = 1.35;
+      }
+    }
+
     if (!seq.lockLook) {
       camera.rotation.set(pitch, yaw, 0);
       flashlight.position.copy(camera.position);
@@ -992,33 +1022,28 @@ function animate(): void {
       flashlightTarget.position.copy(camera.position).addScaledVector(_lookDir, 10);
       flashlight.intensity = flashlightOn && batteryPct > 0 ? 72.0 : 0.0;
 
-      // Keep fast-ticking 5x clock & calm smartphone during Beat 1-3 so player genuinely feels safe!
+      // Keep fast-ticking 5x clock & authentic signal/yang state during short 3.5s exception walk
       trickster.elapsedSec += dt;
       const normalClock = formatHorrorClock(trickster.elapsedSec);
       hud.setClock(normalClock.full, normalClock.short, false);
-      phoneRig.update(dt, elapsed, {
-        walkBob: headBobPhase,
-        isMoving: keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD'),
-        dread: 0.08,
-        yangFlames: 3,
-        phoneOpen: false,
-        flashlightOn,
-        clock: normalClock.short,
-        signalBars: 2,
-        batteryPct,
-      });
+      _phoneParams.walkBob = headBobPhase;
+      _phoneParams.isMoving = doomMoving;
+      _phoneParams.dread = seq.dreadOverride ?? 0.25;
+      _phoneParams.yangFlames = trickster.yangFlames;
+      _phoneParams.phoneOpen = false;
+      _phoneParams.flashlightOn = flashlightOn;
+      _phoneParams.clock = normalClock.short;
+      _phoneParams.signalBars = lastSignalBars;
+      _phoneParams.batteryPct = batteryPct;
+      phoneRig.update(dt, elapsed, _phoneParams);
     }
 
-    dread = seq.dreadOverride ?? 0.08;
+    dread = seq.dreadOverride ?? 0.25;
     trackingTear = seq.trackingTear;
     flashEffect = seq.flash;
     negativeFlash = seq.negativeFlash;
-    staticSnow = seq.staticSnow;
     submergeTint = seq.submergeTint;
     eyelidBlackout = seq.eyelidBlackout;
-    if (seq.clockOverride) {
-      hud.setClock(seq.clockOverride, seq.clockOverride.slice(0, 5), true);
-    }
 
     world.update(
       dt,
@@ -1037,19 +1062,17 @@ function animate(): void {
   }
 
   setPS1DreadWobble(dread);
-  vhsPipeline.update(elapsed, {
-    dread,
-    chill,
-    fatigue,
-    trackingTear,
-    flash: flashEffect,
-    negativeFlash,
-    staticSnow,
-    submergeTint,
-    eyelidBlackout,
-    brightness: settings.brightness,
-    vhsIntensity: settings.vhsIntensity,
-  });
+  _vhsParams.dread = dread;
+  _vhsParams.chill = chill;
+  _vhsParams.fatigue = fatigue;
+  _vhsParams.trackingTear = trackingTear;
+  _vhsParams.flash = flashEffect;
+  _vhsParams.negativeFlash = negativeFlash;
+  _vhsParams.submergeTint = submergeTint;
+  _vhsParams.eyelidBlackout = eyelidBlackout;
+  _vhsParams.brightness = settings.brightness;
+  _vhsParams.vhsIntensity = settings.vhsIntensity;
+  vhsPipeline.update(elapsed, _vhsParams);
   vhsPipeline.render();
   const workMs = performance.now() - frameStart;
   fpsMonitor.tick(rawDt, workMs, renderer);

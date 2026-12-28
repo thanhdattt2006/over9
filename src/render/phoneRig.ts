@@ -88,7 +88,21 @@ export class InHandPhoneRig {
     this.screenMesh.position.set(0, -0.0015, 0.0086);
   }
 
-  public notifySms(preview: string, _isFake: boolean): void {
+  public reset(initialBattery = 25): void {
+    this.liftLerp = 0;
+    this.smsGlowTimer = 0;
+    this.deadFlashTimer = 0;
+    this.incomingCall = false;
+    this.lastClock = '21:07';
+    this.lastSignal = 3;
+    this.lastBattery = Math.max(0, Math.round(initialBattery));
+    this.lastPreview = 'qua 9 gio roi ve lien di';
+    this.group.position.copy(this.restPos);
+    this.group.rotation.set(0.18, -0.26, 0.08);
+    this.redrawScreen(this.lastClock, this.lastSignal, this.lastBattery, this.lastPreview);
+  }
+
+  public notifySms(preview: string): void {
     this.smsGlowTimer = 4.2;
     this.lastPreview = preview;
     // Intentionally keep the phone looking 100% normal (no glowing red spoiler!)

@@ -2,7 +2,7 @@
 
 > **Mục đích file này:** Cung cấp toàn bộ ngữ cảnh hiện tại, cấu trúc mã nguồn, tọa độ map, quy ước làm việc và các bước tiếp theo để **bất kỳ phiên chat mới nào** có thể tiếp quản ngay lập tức mà **không mất thông tin hay ảo giác**.
 >
-> **Cập nhật lần cuối:** 2026-12-28 (Hoàn tất sửa triệt để lỗi jumpscare khoảng cách xa & chống xuyên vật thể cho cả 7 con ma, sửa lỗi kẹt collider cổng sắt Nhà Ngoại Thật `x >= 4.2`, xoá tờ tiền dưới chùm chìa khóa `0.025`, và chuẩn hóa 100% từ ngữ Miền Tây + tin nhắn ngắn gọn của bà Ngoại)
+> **Cập nhật lần cuối:** 2026-12-28 (Hoàn tất **Ma Bụi Chuối 3D 2 dạng `ghost_banana.glb` + cảnh 3D lao vọt ra chộp kéo `0.78s` + sửa đúng hướng kéo `contextSide`**, cập nhật 3 câu tin nhắn Zalo tự nhiên của Ngoại, vá 6 lỗi mức Cao gồm audio đèn đường CC0 thật / `fake_grandma` knockback / 5 chỗ thiếu `reset()` / tối ưu Zero-GC, xóa 18 mục Dead Code & Dead Asset, và gom mốc tọa độ vào `src/world/worldLayout.ts`)
 
 ---
 
@@ -17,7 +17,7 @@
 | **Live Production URL** | **https://over9.tdat.dev/** (GitHub Pages qua `.github/workflows/deploy-pages.yml`) |
 | **Stack** | Three.js `^0.172.0` · TypeScript `^5.7.3` (`strict`) · Vite `^6.1.0` · Native Web Audio API (HRTF + Convolver Reverb) |
 | **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`273 kB`, `three` ~`543 kB`), **`36–126 DRAW`**, **`51.6k–72.4k tris`** (`< 80k` toàn map, `93–120 FPS` trên các cảnh nhân vật mới), **`0` console/WebGL/404 errors** |
-| **Trạng thái Git gần nhất** | `928cd5e` → `2a3a33c` → `3e11609` → `a67d4ec` → `cbb22e8` → `01b299d` (tái tạo 3 nhân vật 3D UV ảnh thật & 2 dạng) → commit sửa lỗi jumpscare khoảng cách/xuyên vật thể, kẹt cổng Nhà Thật, chìa khóa không tờ tiền & chuẩn hóa ngôn ngữ Miền Tây trên nhánh `main` (chưa push). |
+| **Trạng thái Git gần nhất** | `cbb22e8` → `01b299d` (3 nhân vật 3D UV ảnh thật) → `767279b` (jumpscare depth/Non La/cổng Nhà Thật/Miền Tây) → commit Ma Bụi Chuối 3D `ghost_banana.glb`, cảnh lao ra chộp kéo, dọn dead code & tối ưu Zero-GC trên nhánh `main` (chưa push). |
 
 ---
 
@@ -32,7 +32,7 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
 | **2. Bãi Dừa Rậm** | `-115 .. -212` | Cây dừa 3D 12 tàu lá + buồng 7 trái (`3 InstancedMesh`, xen kẽ dừa cao `8.2–9.6m` & *dừa xiêm lùn* `5.5–6.6m`), **2 bẫy dừa rơi bất ngờ** (`-148`, `-186`) dụ quay đầu, **Đèn đường #2** (`-168`, có ma hù tâm lý). |
 | **3. Cầu Kênh 4 (40m)** | `-212 .. -252` | Cầu ván gỗ tách rạch ròi 4 vị trí bẫy (không trùng Z) + 20 cụm lục bình 3D `InstancedMesh`: **(A) 2 hố ván mục** (`-219.5..-221.7` phải, `-235.0..-237.2` trái) đạp vào (mọi tốc độ) khóa chân tại chỗ → cúi nhìn hố bị kéo ngay, không nhìn `2.0s` kéo luôn; **(B) 2 chỗ lan can gãy** (`-226.5..-231.5` trái, `-242.0..-247.0` phải) quay mặt ra sông nhìn `2.0s` → Ma Da ngoi hù `0.55s` kéo ngay; **(C) Lan can nguyên** quay mặt ra sông nhìn `1.6s` trừ 1 Dương khí, nếu `Dương khí = 1` → POV **kéo gãy cả lan can gỗ** rơi xuống kênh ngay. Cuối cầu (`-257`) gặp **Ông Chú Nón Lá** (`BowIdle` cúi giấu mặt): bấm `[E]` trả lời dù còn `3/3` Dương khí → ngẩng mặt vô diện không mắt không mũi cười creepy (`LookUpGrin`) → jumpscare ngay (`jumpscare_nonla_faceless.jpg`). |
 | **4. Bãi Mộ Miền Tây & Miễu Ông Tà** | `-252 .. -360` | **Trăng chỉ bắt đầu hé xuyên mây sau `z < -252`** (`skyDome.ts`). 16 ngôi mộ vôi mái vòm + bia + bát nhang (`4 InstancedMesh`), **Ma Trơi** xanh lơ lửng, lối tắt ảo giác kích **Ma Giấu** (`max 15s`), **Miễu Ông Tà** (`-342`), tin nhắn Zalo giả đầu tiên (`-258`, giờ `21:64`), đèn domino #3 (`-268`) & #4 (`-334`). |
-| **5. Đoạn Bụi Chuối Hột** | `-360 .. -474` | Bụi chuối ảnh thực (`banana_clump.jpg`), **2 điểm Ma Bụi Chuối** (`-386` trái, `-414` phải — chỉ tăng bộ đếm bắt khi **thực sự quay mặt nhìn vào bụi chuối** `< 4.4m` đủ `3s`, bắt ngay không delay), **Đèn đường #5** (`-398`, có ma hù tâm lý), đoàn **Chó Tru** (`-442`, nghe chó tru xa từ `-404` → rõ dần `-420` → áp sát `-430`; đi chậm/đứng yên + tắt đèn điện thoại + **chỉ dùng bật lửa `[G]`** + cúi góc nhìn thấp `<= -0.35`, vi phạm tụt thẳng `Dương khí = 1`, tạm giữ miễn trừ `6s` tối đen). |
+| **5. Đoạn Bụi Chuối Hột** | `-360 .. -474` | Bụi chuối ảnh thực (`banana_clump.jpg`), **2 điểm Ma Bụi Chuối 3D (`ghost_banana.glb`)** (`-386` trái, `-414` phải — nhìn thẳng `< 6.5m` đủ `1.35s` → biến hình `LungeGrab` lao vọt ra khỏi tán chuối vươn 2 tay chộp mặt `0.78s` → Beat 4A giật đúng hướng `contextSide` → Beat 4B kéo lê thẳng vào đúng bụi chuối có con ma!), **Đèn đường #5** (`-398`, dùng `ghost_banana.glb` + audio CC0 thật), đoàn **Chó Tru** (`-442`, nghe chó tru xa từ `-404` → rõ dần `-420` → áp sát `-430`; đi chậm/đứng yên + tắt đèn điện thoại + **chỉ xài hột quẹt `[G]`** + cúi góc nhìn thấp `<= -0.35`, vi phạm tụt thẳng `Dương khí = 1`). |
 | **6. Tiệm Tạp Hóa Cô Ba & Cuộc Gọi Giả** | `-474 .. -565` | Đèn domino #6 (`-486`), **Tiệm Tạp Hóa Cô Ba** bên trái (`-510`, mái & bảng hiệu đã chỉnh sạch + cột chống), **Cuộc gọi Zalo giả từ "Ngoại"** (`-524`). |
 | **7. Xóm 6 Căn Nhà** | `-565 .. -685` | 3 nhà hàng xóm (có nhà ánh TV xanh), **Đèn đường #7** (`-586`, có ma hù tâm lý), **Nhà Giả #1 (`-600`) & Nhà Giả #2 (`-638`)** đồng bộ Ngoại Giả `ghost_grandma.glb`: bước vô sân (`x >= 3.95`) → cổng tự sập mạnh `"ĐÙNG!"` khóa lối thoát → quay ra cổng nghe `"Đi vô nhà thôi con..."` sau gáy (giữ khoảng cách an toàn `>= 1.50m`) → quay lại (hoặc hết `3s`) bị jumpscare ngay! **Nhà Ngoại Thật (`z = -674`)**: cổng đóng kín, đèn vàng ấm, **Bàn Thiên 3D** + chó làng, ngưỡng đóng cổng `x >= 4.2` (chống kẹt collider cổng sắt `2.6..3.3`), gõ cổng 3 nhịp (chỉ hiện `[E] Mở cổng ra coi` khi đã gõ `>= 1.1s` & quay mặt về phía cổng) → mở cửa đôi bước vô phòng khách (`[E] Đóng & gài then cửa`) → **Ending 1/7 (`VỀ TỚI NHÀ`)**. |
 
@@ -45,13 +45,14 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
 
 ## 3. Kho Tài Nguyên & Hệ Thống Đã Hoàn Thiện (v1–v8)
 
-- **9 Model 3D PS1 Tự Dựng Trong Blender 5.3 (`public/assets/custom/models/`, tổng ~4.8k tris) & `AnimationMixer` (`SkeletonUtils.clone`):**
+- **10 Model 3D PS1 Tự Dựng Trong Blender 5.3 (`public/assets/custom/models/`) & `AnimationMixer` (`SkeletonUtils.clone`):**
   - **POV & Jumpscare:** `smartphone_pov.glb` (580 tris, bỏ khối tay hộp), `mada_hands_pov.glb` (728 tris, hai bàn tay Ma Da có móng vuốt bám ống kính).
-  - **Đạo cụ miền Tây:** `hammock_cafe.glb` (856 tris, 2 võng đung đưa từ móc cột ở Cà Phê Út Tư), `ban_thien_shrine.glb` (384 tris, Bàn Thiên mái cong + 3 nén nhang cháy đỏ), `bait_keys.glb` (480 tris, chùm 3 chìa khóa rơi ở `-84`), `water_hyacinth.glb` (196 tris, 20 cụm lục bình `InstancedMesh` 1 draw call trên Cầu Kênh 4).
+  - **Đạo cụ miền Tây:** `hammock_cafe.glb` (856 tris, 2 võng đung đưa từ móc cột ở Cà Phê Út Tư), `ban_thien_shrine.glb` (384 tris, Bàn Thiên mái cong + 3 nén nhang cháy đỏ), `bait_keys.glb` (480 tris, chùm 3 chìa khóa rơi ở `-84`, size `0.025`, không tờ tiền dưới đất), `water_hyacinth.glb` (196 tris, 20 cụm lục bình `InstancedMesh` 1 draw call trên Cầu Kênh 4).
   - **Nhân vật 3D có xương (`THREE.AnimationMixer`, Gouraud Smooth PS1 Shading + UV Texture ảnh thật đóng gói trong `.glb` + biến hình 2 Dạng `setHorrorForm`):**
-    - `ghost_nonla.glb` (`BowIdle`/`LookUpGrin`/`Walk`/`Idle`): chiếu từ `apparition_nonla.jpg` (nón lá đan tre, áo bà ba nâu lấm bùn) → biến sang mặt vô diện chiếu từ `jumpscare_nonla_faceless.jpg` + kéo cao `+14%` ngay trước Jumpscare!
-    - `ghost_grandma.glb` (`Wave`/`Idle`/`HorrorLunge`): chiếu từ `apparition_baba.jpg` + mặt Ngoại hiền → biến sang mặt mắt đen cười ngoác từ `jumpscare_fake_grandma.jpg`, tóc xõa rối, cổ nghiêng vẹo & hai tay chộp tới (`0.45s` cận cảnh trước Jumpscare Nhà Giả)!
-    - `stray_dog.glb` (`Idle`): chiếu từ ảnh chụp *chó cỏ* vàng lửa đeo vòng cổ đỏ ở sân Nhà Ngoại (`-676.6`), và biến thể phủ bùn tối + cặp mắt phát sáng mờ ven bụi chuối Chó Tru (`-434`).
+    - `ghost_nonla.glb` (`BowIdle`/`LookUpGrin`/`Walk`/`Idle`): chiếu từ `apparition_nonla.jpg` → biến sang mặt vô diện chiếu từ `jumpscare_nonla_faceless.jpg` + kéo cao `+14%`.
+    - `ghost_grandma.glb` (`Wave`/`Idle`/`HorrorLunge`): chiếu từ `apparition_baba.jpg` + mặt Ngoại hiền → biến sang mặt mắt đen cười ngoác từ `jumpscare_fake_grandma.jpg`, cổ ngoẹo & hai tay chộp tới.
+    - `ghost_banana.glb` (`2,340 tris`, `WeepIdle`/`LungeGrab`): chiếu từ `apparition_banana.jpg` (khom vai khóc tóc ướt che mặt, áo bà ba trắng lấm bùn) → biến sang mặt mắt đỏ há miệng hét chiếu từ `jumpscare_banana_ghost.jpg` lao vọt ra vươn 10 ngón tay gầy chộp mặt!
+    - `stray_dog.glb` (`Idle`): *chó cỏ* vàng đeo vòng cổ đỏ ở sân Nhà Ngoại (`-676.6`), và biến thể phủ bùn tối + mắt phát sáng mờ ven bụi chuối Chó Tru (`-434`).
 - **6 Ảnh Jumpscare Độc Bản (`public/assets/generated/`) + Cảnh Bắt POV Mắt Người (`jumpscareDirector.ts`):**
   1. `jumpscare_mada.jpg` + `mada_hands_pov.glb` → Kéo tụt xuống nước (`uSubmergeTint`).
   2. `jumpscare_fake_grandma.jpg` → Ngã ngửa ra sân tối sầm.

@@ -21,11 +21,9 @@ export interface JumpscareVisualOutput {
   trackingTear: number;
   flash: number;
   negativeFlash: number;
-  staticSnow: number;
   submergeTint: number;
   eyelidBlackout: number;
   dreadOverride: number | null;
-  clockOverride: string | null;
 }
 
 /**
@@ -53,6 +51,19 @@ export class DelayedJumpscareDirector {
   private exceptionFootstepsPlayed = false;
   private readonly videoEl: HTMLVideoElement;
   private customStrikeVideoUrl: string | null = null;
+  private readonly _fwd = new THREE.Vector3();
+  private readonly _right = new THREE.Vector3();
+  private readonly _up = new THREE.Vector3();
+  private readonly _out: JumpscareVisualOutput = {
+    lockMovement: false,
+    lockLook: false,
+    trackingTear: 0,
+    flash: 0,
+    negativeFlash: 0,
+    submergeTint: 0,
+    eyelidBlackout: 0,
+    dreadOverride: null,
+  };
 
   constructor() {
     this.videoEl = document.getElementById('vhs-video-overlay') as HTMLVideoElement;
@@ -62,17 +73,12 @@ export class DelayedJumpscareDirector {
     this.customStrikeVideoUrl = assets.getVideoUrl('jumpscare_cut');
   }
 
-  public get active(): boolean {
-    return this.stage !== 'idle' && this.stage !== 'done';
-  }
-
   public get endingType(): EndingType {
     switch (this.reason) {
       case 'fake_home':
         return 'fake_home';
       case 'zero_flames':
         return 'lost_loop';
-      case 'ma_da_drag':
       case 'ma_da_hole':
       case 'ma_da_broken_rail':
       case 'ma_da_rail_break':
@@ -92,7 +98,6 @@ export class DelayedJumpscareDirector {
 
   private resolveArchetype(reason: DoomReason): JumpscareArchetype {
     switch (reason) {
-      case 'ma_da_drag':
       case 'ma_da_hole':
       case 'ma_da_broken_rail':
       case 'ma_da_rail_break':
@@ -212,18 +217,15 @@ export class DelayedJumpscareDirector {
     hud: PhoneHUD,
     onComplete: (ending: EndingType) => void
   ): JumpscareVisualOutput {
-    const out: JumpscareVisualOutput = {
-      lockMovement: false,
-      lockLook: false,
-      trackingTear: 0,
-      flash: 0,
-      negativeFlash: 0,
-      staticSnow: 0,
-      submergeTint: 0,
-      eyelidBlackout: 0,
-      dreadOverride: null,
-      clockOverride: null,
-    };
+    const out = this._out;
+    out.lockMovement = false;
+    out.lockLook = false;
+    out.trackingTear = 0;
+    out.flash = 0;
+    out.negativeFlash = 0;
+    out.submergeTint = 0;
+    out.eyelidBlackout = 0;
+    out.dreadOverride = null;
 
     if (this.stage === 'idle' || this.stage === 'done') return out;
     this.stageTimer += dt;
@@ -237,12 +239,12 @@ export class DelayedJumpscareDirector {
         this.exceptionFootstepsPlayed = true;
         audio.restoreHorrorBus();
         audio.setSubBassPressure(0.22);
-        const fwd = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
+        this._fwd.set(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
         if (this.reason === 'zero_flames') {
-          audio.playEerieWhisper(camera.position, fwd, -1, false);
+          audio.playEerieWhisper(camera.position, this._fwd, -1, false);
         } else {
-          audio.playSlipperChaseBehind(camera.position, fwd);
-          audio.playEerieWhisper(camera.position, fwd, 1, false);
+          audio.playSlipperChaseBehind(camera.position, this._fwd);
+          audio.playEerieWhisper(camera.position, this._fwd, 1, false);
         }
       }
 
@@ -375,10 +377,12 @@ export class DelayedJumpscareDirector {
           const headTilt = t < 0.24 ? 0.08 : THREE.MathUtils.lerp(0.08, 0.72, Math.min(1, (t - 0.24) / 0.14));
           strikeRig.mainFace.rotation.z = headTilt;
         } else if (this.archetype === 'banana_ghost') {
+          // Whip & lunge strictly matching the banana ghost's real side (`contextSide`: -1 left / +1 right)!
+          const side = this.contextSide;
           const whipP = Math.min(1, t / 0.18);
-          camera.rotation.y = this.strikeStartYaw + THREE.MathUtils.lerp(0, 0.68, whipP);
-          camera.rotation.z = -0.18 * whipP + Math.sin(t * 52) * 0.08;
-          sideOffset = THREE.MathUtils.lerp(0.44, 0.0, Math.min(1, t / 0.22)) + (Math.random() - 0.5) * 0.04;
+          camera.rotation.y = this.strikeStartYaw + THREE.MathUtils.lerp(0, -side * 0.55, whipP);
+          camera.rotation.z = side * 0.18 * whipP + Math.sin(t * 52) * 0.08;
+          sideOffset = THREE.MathUtils.lerp(side * 0.38, 0.0, Math.min(1, t / 0.22)) + (Math.random() - 0.5) * 0.04;
           dist = THREE.MathUtils.lerp(0.44, 0.25, p);
         } else if (this.archetype === 'nonla_faceless') {
           // FACELESS GRINNING NON LA: Lunges straight into lens after lifting conical hat — razor-close grin!
@@ -410,15 +414,15 @@ export class DelayedJumpscareDirector {
           strikeRig.flankFaces.visible = Math.sin(t * 42) > -0.35;
         }
 
-        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        this._fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+        this._right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+        this._up.set(0, 1, 0).applyQuaternion(camera.quaternion);
 
         strikeRig.group.position
           .copy(camera.position)
-          .addScaledVector(forward, dist)
-          .addScaledVector(right, sideOffset)
-          .addScaledVector(up, upOffset);
+          .addScaledVector(this._fwd, dist)
+          .addScaledVector(this._right, sideOffset)
+          .addScaledVector(this._up, upOffset);
         strikeRig.group.lookAt(camera.position);
 
         if (this.archetype === 'fake_grandma' || this.archetype === 'nonla_faceless') {
@@ -478,18 +482,18 @@ export class DelayedJumpscareDirector {
         out.submergeTint = underDepth;
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.52, 1.0);
       } else if (this.archetype === 'fake_grandma') {
-        // FAKE GRANDMA: Slammed backward onto dark tiled yard as shadow looms overhead!
+        // FAKE GRANDMA: Slammed BACKWARD (-X away from house wall) onto dark tiled yard!
         const fall = Math.min(1, this.stageTimer / 0.65);
         camera.position.y = THREE.MathUtils.lerp(1.62, 0.34, fall * fall);
-        camera.position.x = Math.min(8.3, this.captureStartPos.x + fall * 0.75);
+        camera.position.x = Math.max(3.6, this.captureStartPos.x - fall * 0.75);
         camera.rotation.x = THREE.MathUtils.lerp(0.05, 0.78, fall);
         camera.rotation.z = THREE.MathUtils.lerp(0, 0.78, fall) + Math.sin(this.stageTimer * 4) * 0.04;
         flashlight.intensity = THREE.MathUtils.lerp(35, 0, Math.min(1, p * 1.8));
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.45, 1.0);
       } else if (this.archetype === 'banana_ghost') {
-        // MA BỤI CHUỐI: Pulled low & physically dragged sideways deep into the dense banana grove!
+        // MA BỤI CHUỐI: Pulled low & physically dragged STRAIGHT INTO the ghost's exact banana grove (`this.contextSide`)!
         const fall = Math.min(1, this.stageTimer / 0.55);
-        const dragSide = this.captureStartPos.x <= 0 ? -1 : 1;
+        const dragSide = this.contextSide;
         camera.position.y = THREE.MathUtils.lerp(1.55, 0.44, fall);
         camera.position.x = this.captureStartPos.x + dragSide * p * 5.2;
         camera.position.z = this.captureStartPos.z - p * 1.2;
@@ -562,7 +566,7 @@ export class DelayedJumpscareDirector {
       audio.playBananaSobbing(camera.position, 1.5, true);
       audio.triggerPlayerStartle(1.0);
     } else if (this.archetype === 'nonla' || this.archetype === 'nonla_faceless') {
-      const fwd = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
+      this._fwd.set(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
       world.roadGhostRig.group.visible = false;
       world.epilogueSilhouette.setHorrorForm(this.archetype === 'nonla_faceless');
       world.epilogueSilhouette.playClip('Idle', { forceRestart: true });
@@ -574,7 +578,7 @@ export class DelayedJumpscareDirector {
       world.epilogueSilhouette.group.visible = true;
       world.epilogueSilhouette.group.position
         .copy(camera.position)
-        .addScaledVector(fwd, 1.65);
+        .addScaledVector(this._fwd, 1.65);
       world.epilogueSilhouette.group.position.y = 0;
       world.epilogueSilhouette.faceCameraY(camera.position);
       audio.triggerPlayerStartle(1.0);
