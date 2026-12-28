@@ -186,6 +186,11 @@ export class PhoneHUD {
       this.setPrompt('');
       this.togglePhone(false);
       this.introHintEl.classList.remove('visible');
+      this.toastEl.classList.remove('visible');
+      this.toastTimeout = 0;
+      this.subtitleEl.textContent = '';
+      this.subtitleEl.classList.remove('visible', 'eerie');
+      this.subtitleTimeout = 0;
     }
   }
 

@@ -141,6 +141,8 @@ export class DelayedJumpscareDirector {
     this.exceptionFootstepsPlayed = false;
     strikeRig.group.visible = false;
     world.epilogueSilhouette.group.visible = false;
+    world.epilogueSilhouette.setHorrorForm(false);
+    world.epilogueSilhouette.group.scale.set(1, 1, 1);
     world.triggerBridgeRailSnap(-1, -220, 0, false);
     world.setFakeHouseBlackout(false);
     this.stopVideo();
@@ -317,6 +319,15 @@ export class DelayedJumpscareDirector {
         audio.restoreHorrorBus();
         audio.playGhostJumpscareStrike(this.archetype);
 
+        // Hide active world ghosts immediately so NO 3D arms/bodies ever clip or double up during strike & POV capture!
+        world.roadGhostRig.group.visible = false;
+        world.fakeHouse1Grandma.group.visible = false;
+        world.fakeHouse2Ghost.group.visible = false;
+        world.maDaGroup.visible = false;
+        for (let i = 0; i < world.bananaGhosts.length; i++) {
+          world.bananaGhosts[i].group.visible = false;
+        }
+
         if (this.customStrikeVideoUrl && this.videoEl) {
           this.videoEl.src = this.customStrikeVideoUrl;
           this.videoEl.currentTime = 0;
@@ -411,8 +422,8 @@ export class DelayedJumpscareDirector {
         strikeRig.group.lookAt(camera.position);
 
         if (this.archetype === 'fake_grandma' || this.archetype === 'nonla_faceless') {
-          out.flash = Math.sin(t * 48) > 0.1 ? 0.62 : 0.05;
-          out.negativeFlash = t > 0.25 && t < 0.34 ? 0.88 : 0.0;
+          out.flash = Math.sin(t * 48) > 0.72 ? 0.26 : 0.0;
+          out.negativeFlash = t > 0.25 && t < 0.34 ? 0.85 : 0.0;
         } else if (this.archetype === 'ma_da') {
           out.negativeFlash = t < 0.08 ? 0.8 : 0.0;
           out.flash = t < 0.2 ? 0.48 : 0.0;
@@ -488,12 +499,12 @@ export class DelayedJumpscareDirector {
         flashlight.position.copy(camera.position);
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.5, 1.0);
       } else if (this.archetype === 'nonla' || this.archetype === 'nonla_faceless') {
-        // MA NÓN LÁ: Slammed onto wet dirt embankment staring up at clouds & towering nón lá silhouette above you!
+        // MA NÓN LÁ: Slammed onto wet dirt road staring up at ONE towering nón lá silhouette above you!
         const fall = Math.min(1, this.stageTimer / 0.58);
-        camera.position.y = THREE.MathUtils.lerp(1.62, 0.28, fall * fall);
-        camera.rotation.x = THREE.MathUtils.lerp(0.08, 0.88, fall);
-        camera.rotation.z = THREE.MathUtils.lerp(0, -0.52, fall) + Math.sin(this.stageTimer * 3.5) * 0.03;
-        flashlight.intensity = THREE.MathUtils.lerp(38, 5, p);
+        camera.position.y = THREE.MathUtils.lerp(1.62, 0.3, fall * fall);
+        camera.rotation.x = THREE.MathUtils.lerp(0.08, 0.68, fall);
+        camera.rotation.z = THREE.MathUtils.lerp(0, -0.42, fall) + Math.sin(this.stageTimer * 3.5) * 0.03;
+        flashlight.intensity = THREE.MathUtils.lerp(38, 6, p);
         flashlight.position.copy(camera.position);
         out.eyelidBlackout = THREE.MathUtils.smoothstep(p, 0.48, 1.0);
       } else if (this.archetype === 'darkness_lure') {
@@ -552,11 +563,20 @@ export class DelayedJumpscareDirector {
       audio.triggerPlayerStartle(1.0);
     } else if (this.archetype === 'nonla' || this.archetype === 'nonla_faceless') {
       const fwd = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
+      world.roadGhostRig.group.visible = false;
+      world.epilogueSilhouette.setHorrorForm(this.archetype === 'nonla_faceless');
+      world.epilogueSilhouette.playClip('Idle', { forceRestart: true });
+      world.epilogueSilhouette.group.scale.set(
+        1.0,
+        this.archetype === 'nonla_faceless' ? 1.12 : 1.0,
+        1.0
+      );
       world.epilogueSilhouette.group.visible = true;
       world.epilogueSilhouette.group.position
         .copy(camera.position)
-        .addScaledVector(fwd, 1.55);
+        .addScaledVector(fwd, 1.65);
       world.epilogueSilhouette.group.position.y = 0;
+      world.epilogueSilhouette.faceCameraY(camera.position);
       audio.triggerPlayerStartle(1.0);
     } else {
       audio.triggerPlayerStartle(0.95);

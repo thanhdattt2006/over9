@@ -58,7 +58,7 @@ export class InHandPhoneRig {
     this.group.rotation.set(0.18, -0.26, 0.08);
     camera.add(this.group);
 
-    this.redrawScreen('21:07', 3, 25, 'qua 9 gio roi ve nha lien');
+    this.redrawScreen('21:07', 3, 25, 'qua 9 gio roi ve lien di');
   }
 
   /** Replaces the placeholder box with our sculpted Blender 3D `smartphone_pov.glb` (rounded frame, buttons, camera island). */

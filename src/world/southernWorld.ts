@@ -1098,10 +1098,10 @@ transformed.z += breeze * 0.45 * swayMask;`
     active: true,
   });
 
-  // Dropped glowing bait keys at z = -84 (Blender 3D fanned keychain + fallback torus!)
+  // Dropped glowing bait keys at z = -84 (Blender 3D fanned keychain ONLY — no spirit money underneath!)
   const baitItemMesh = new THREE.Group();
-  baitItemMesh.position.set(-0.9, 0.04, -84);
-  const realKeys = assets.cloneNormalized('custom_bait_keys', 0.013);
+  baitItemMesh.position.set(-0.9, 0.02, -84);
+  const realKeys = assets.cloneNormalized('custom_bait_keys', 0.025);
   if (realKeys) {
     realKeys.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
@@ -1120,23 +1120,19 @@ transformed.z += breeze * 0.45 * swayMask;`
     baitItemMesh.add(realKeys);
   } else {
     const keyRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.055, 0.014, 5, 8),
+      new THREE.TorusGeometry(0.068, 0.017, 5, 8),
       createPS1Material({ color: 0xe6c858, emissive: 0x6b5314 })
     );
     keyRing.rotation.x = Math.PI / 2;
     baitItemMesh.add(keyRing);
   }
-  const baitPaper = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.14), moneyMat);
-  baitPaper.rotation.x = -Math.PI / 2;
-  baitPaper.position.y = -0.015;
-  baitItemMesh.add(baitPaper);
   root.add(baitItemMesh);
 
   interactables.push({
     id: 'bait_key',
     position: new THREE.Vector3(-0.9, 0.2, -84),
     radius: 2.2,
-    label: '[E] Nhặt chùm chìa khóa',
+    label: '[E] Lượm chùm chìa khóa',
     isBait: true,
     mesh: baitItemMesh,
   });
@@ -1860,7 +1856,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   colliders.push({ id: 'f1_back', minX: 8.6, maxX: 14, minZ: f1Z - 7.1, maxZ: f1Z + 7.1, solid: true });
   colliders.push({ id: 'f1_n', minX: 2.9, maxX: 12, minZ: f1Z - 7.4, maxZ: f1Z - 6.8, solid: true });
   colliders.push({ id: 'f1_s', minX: 2.9, maxX: 12, minZ: f1Z + 6.8, maxZ: f1Z + 7.4, solid: true });
-  const fakeHouse1Zone = { minX: 3.75, maxX: 9.0, minZ: f1Z - 6.6, maxZ: f1Z + 6.6 };
+  const fakeHouse1Zone = { minX: 3.95, maxX: 9.0, minZ: f1Z - 6.6, maxZ: f1Z + 6.6 };
 
   interactables.push({
     id: 'fake_house_1_enter',
@@ -1927,7 +1923,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   colliders.push({ id: 'f2_back', minX: 8.6, maxX: 14, minZ: f2Z - 7.1, maxZ: f2Z + 7.1, solid: true });
   colliders.push({ id: 'f2_n', minX: 2.9, maxX: 12, minZ: f2Z - 7.4, maxZ: f2Z - 6.8, solid: true });
   colliders.push({ id: 'f2_s', minX: 2.9, maxX: 12, minZ: f2Z + 6.8, maxZ: f2Z + 7.4, solid: true });
-  const fakeHouse2Zone = { minX: 3.75, maxX: 9.0, minZ: f2Z - 6.6, maxZ: f2Z + 6.6 };
+  const fakeHouse2Zone = { minX: 3.95, maxX: 9.0, minZ: f2Z - 6.6, maxZ: f2Z + 6.6 };
 
   // --- HOUSE #6: TRUE GRANDMA HOUSE (Right, z = -674): WALKABLE PORCH & WARM LIVING ROOM! ---
   const trueYard = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.44, 14.6), tileMat);
@@ -2148,13 +2144,14 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   colliders.push({ id: 'true_yard_n', minX: 2.9, maxX: 13.0, minZ: tZ - 7.5, maxZ: tZ - 6.9, solid: true });
   colliders.push({ id: 'true_yard_s', minX: 2.9, maxX: 13.0, minZ: tZ + 6.9, maxZ: tZ + 7.5, solid: true });
 
-  const trueHouseYardZone = { minX: 3.4, maxX: 8.7, minZ: tZ - 6.8, maxZ: tZ + 6.8 };
+  // Start True Yard well past true_gate_barrier.maxX (3.3) + PLAYER_RADIUS (0.34) so closing gate NEVER traps player!
+  const trueHouseYardZone = { minX: 4.2, maxX: 8.7, minZ: tZ - 6.8, maxZ: tZ + 6.8 };
   const trueHouseInteriorZone = { minX: 9.0, maxX: 12.6, minZ: tZ - 5.0, maxZ: tZ + 5.0 };
 
   interactables.push({
     id: 'true_gate_open',
     position: new THREE.Vector3(2.8, 1.1, tZ),
-    radius: 2.8,
+    radius: 2.2,
     label: '[E] Mở khóa cổng sắt',
   });
   interactables.push({
@@ -2167,7 +2164,7 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     id: 'true_front_door_latch',
     position: new THREE.Vector3(9.8, 1.3, tZ),
     radius: 2.8,
-    label: '[E] Đóng & cài then cửa',
+    label: '[E] Đóng & gài then cửa',
   });
 
   const epilogueSilhouette = createApparitionRig(assets, textures, 'nonla', {
@@ -2312,9 +2309,11 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     fakeGate1Collider.solid = false;
     fakeGate2Pivot.rotation.y = -0.4;
     fakeGate2Collider.solid = false;
+    fakeHouse1Grandma.group.visible = true;
     fakeHouse1Grandma.group.position.set(6.2, 0.02, f1Z - 0.2);
     fakeHouse1Grandma.setHorrorForm(false);
     fakeHouse1Grandma.playClip('Wave', { forceRestart: true });
+    fakeHouse2Ghost.group.visible = true;
     fakeHouse2Ghost.group.position.set(7.7, 0.02, f2Z + 0.9);
     fakeHouse2Ghost.setHorrorForm(false);
     fakeHouse2Ghost.playClip('Wave', { forceRestart: true });

@@ -93,6 +93,7 @@ export class TricksterDirector {
   private nonLaRevealActive = false;
   private nonLaRevealTimer = 0;
   private readonly _nonLaStartPos = new THREE.Vector3(1.55, 0, -257);
+  private readonly _nonLaStopPos = new THREE.Vector3(0.45, 0, -256);
 
   // Chó Tru progressive distant-to-close howl & strict rule states
   private triggeredChoTruFar = false;
@@ -370,7 +371,7 @@ export class TricksterDirector {
       hud.pushMessage({
         id: 'intro_real',
         sender: 'Ngoại',
-        text: 'con roi quan chua di thang ve lien nha ngoai mo san den vang trong nha cho',
+        text: 'con ve chua di thang ve lien nha ngoai mo den vang cho',
         timeLabel: '21:07',
         isFake: false,
         signalLabel: '▮▮▮▯ 4G',
@@ -591,28 +592,31 @@ export class TricksterDirector {
       if (this.nonLaRevealTimer >= 0.22) {
         world.roadGhostRig.setHorrorForm(true);
       }
-      const gx = world.roadGhostRig.group.position.x;
-      if (this.nonLaRevealTimer > 0.35) {
-        const approachT = Math.min(1, (this.nonLaRevealTimer - 0.35) / 0.85);
-        // Unnaturally stretches +14% taller as he glides toward the player!
+      if (this.nonLaRevealTimer > 0.32) {
+        const rawT = Math.min(1, (this.nonLaRevealTimer - 0.32) / 0.85);
+        const approachT = rawT * rawT * (3 - 2 * rawT);
+        // Unnaturally stretches +14% taller & glides cleanly to exact 1.10m standoff directly in front of player (NEVER crosses camera!)
         world.roadGhostRig.group.scale.set(1.0, THREE.MathUtils.lerp(1.0, 1.14, approachT), 1.0);
-        const targetX = THREE.MathUtils.lerp(
+        world.roadGhostRig.group.position.x = THREE.MathUtils.lerp(
           this._nonLaStartPos.x,
-          playerPos.x + (gx >= playerPos.x ? 0.45 : -0.45),
-          approachT * 0.78
+          this._nonLaStopPos.x,
+          approachT
         );
-        const targetZ = THREE.MathUtils.lerp(this._nonLaStartPos.z, playerPos.z - 0.68, approachT * 0.78);
-        world.roadGhostRig.group.position.x = targetX;
-        world.roadGhostRig.group.position.z = targetZ;
+        world.roadGhostRig.group.position.z = THREE.MathUtils.lerp(
+          this._nonLaStartPos.z,
+          this._nonLaStopPos.z,
+          approachT
+        );
       }
       this._forcedLookVec.set(
         world.roadGhostRig.group.position.x,
-        1.64,
+        1.62,
         world.roadGhostRig.group.position.z
       );
       forcedLookTarget = this._forcedLookVec;
       this.trackingTear = Math.max(this.trackingTear, 0.35 + this.nonLaRevealTimer * 0.42);
       if (this.nonLaRevealTimer >= 1.25) {
+        this.nonLaRevealActive = false;
         doomTriggered = 'nonla_answer';
       }
     } else if (z < -274 && world.roadGhostRig.group.visible) {
@@ -636,7 +640,7 @@ export class TricksterDirector {
       hud.pushMessage({
         id: 'fake_sms_1',
         sender: 'Ngoại',
-        text: 'Đi lố ngõ rồi con ơi! Quay đầu lại đi, Ngoại đứng ngay sau lưng đón nè.',
+        text: 'Đi lố đường vô nhà rồi con ơi! Quay đầu lại đi, Ngoại đứng ngay sau lưng rước nè.',
         timeLabel: '21:64',
         isFake: true,
         signalLabel: '✕ Không có dịch vụ',
@@ -648,9 +652,6 @@ export class TricksterDirector {
       this.behindHauntTimer = 6.5;
       audio.playEerieWhisper(playerPos, forward, 1, true);
       audio.triggerPlayerStartle(0.75);
-      this.baitCallTimer = 6.0;
-      this.baitCallIsBanana = false;
-      this.baitCallPromptText = '[E] Chỉ đường: "Dạ chú đi hướng này..."';
       hud.showSubtitle('"Con ơi... cho chú hỏi đường ra lộ lớn..." — Không có bóng dưới chân.', 3.8, true);
     }
 
@@ -825,7 +826,7 @@ export class TricksterDirector {
           audio.playFlameExtinguish();
           audio.triggerPlayerStartle(1.0);
           hud.setRulesCorrupted(true);
-          hud.showSubtitle('Nó quay sang nhìn bạn... hơi lạnh thấu tận xương!', 3.4, true);
+          hud.showSubtitle('Nó quay sang nhìn thẳng vô mình... hơi lạnh thấu tận xương!', 3.4, true);
         }
       }
 
@@ -889,7 +890,7 @@ export class TricksterDirector {
           audio.setNatureSilence(true);
           audio.playEerieWhisper(playerPos, forward, -1, true);
           audio.triggerPlayerStartle(0.86);
-          hud.showSubtitle('Tối om không thấy đường... có đốm đèn mờ phía trước đang vẫy...', 3.2, true);
+          hud.showSubtitle('Tối thui không thấy đường... có đốm đèn mờ phía trước đang vẫy...', 3.2, true);
         }
       }
       if (this.darknessTimer >= 6.0) {
@@ -936,10 +937,15 @@ export class TricksterDirector {
       }
     }
 
-    // === RULE 1: DO NOT TURN AROUND (DISABLED INSIDE OPENING CAFÉ SAFE ZONE z > -14!) ===
+    // === RULE 1: DO NOT TURN AROUND (DISABLED IN CAFÉ SAFE ZONE & DURING FORCED REVEAL / TRAP CUTSCENES!) ===
     const normYaw = Math.atan2(Math.sin(cameraYaw), Math.cos(cameraYaw));
     const inHouseYard = x > 3.2;
-    const lookingBackward = !inHouseYard && Math.abs(normYaw) > 1.9;
+    const inForcedScene =
+      this.nonLaRevealActive ||
+      this.fakeHouseTrapState !== 'idle' ||
+      this.bridgeHoleSnared ||
+      this.maDaBrokenRailSurging;
+    const lookingBackward = !inHouseYard && !inForcedScene && Math.abs(normYaw) > 1.9;
 
     if (!inCafeSafeZone && lookingBackward && (this.behindHauntTimer > 0 || z < -34)) {
       this.lookBackTimer += dt;
@@ -965,7 +971,7 @@ export class TricksterDirector {
       hud.pushMessage({
         id: 'real_house_hint',
         sender: 'Ngoại',
-        text: 'con ve gan toi xom chua nho coi ky ban thien truoc san nha minh den vang am dung vo lon nha kia nghe con',
+        text: 'toi xom chua coi ky ban thien den vang nha minh dung vo lon nha kia',
         timeLabel: phoneClockText,
         isFake: false,
         signalLabel: '▮▮▯▯ 4G',
@@ -1029,11 +1035,15 @@ export class TricksterDirector {
       if (forward.x < -0.55 || this.fakeTrapTimer >= 2.5) {
         this.fakeHouseTrapState = 'beckoned';
         this.fakeTrapTimer = 0;
-        const behindX = Math.min(8.2, Math.max(x + 1.55, 5.4));
+        // Guarantee >= 1.50m separation even if player walked flush against the fake house wall (x > 6.5)!
+        if (playerPos.x > 6.45) {
+          playerPos.x = 6.45;
+        }
+        const behindX = Math.min(8.15, Math.max(playerPos.x + 1.55, 5.4));
         world.moveFakeGrandmaBehind(this.fakeTrapHouseIdx, behindX, z, playerPos);
         audio.playEerieWhisper(playerPos, forward, 1, true);
         audio.triggerPlayerStartle(0.9);
-        hud.showSubtitle('"Đi vào nhà thôi con..."', 3.0, true);
+        hud.showSubtitle('"Đi vô nhà thôi con..."', 3.0, true);
       }
     } else if (this.fakeHouseTrapState === 'beckoned') {
       this.fakeTrapTimer += dt;
@@ -1120,15 +1130,21 @@ export class TricksterDirector {
     for (const item of world.interactables) {
       if (item.consumed) continue;
       if (playerPos.distanceTo(item.position) <= item.radius) {
-        if (item.id === 'true_gate_open' && this.knockTestState === 'knocking') {
-          activePromptLabel = '[E] Mở cổng ra xem';
-          activePromptBait = true;
-          activePromptAction = () => {
-            world.openTrueGate();
-            audio.playIronGateCreak(item.position);
-            this.queuedDoom = 'knock_bait';
-          };
-          break;
+        if (item.id === 'true_gate_open') {
+          if (this.knockTestState === 'knocking') {
+            // Only show the bait prompt once knocking has begun AND player walks back facing the closed iron gate!
+            if (this.knockTestTimer < 1.1 || forward.x > -0.45) continue;
+            activePromptLabel = '[E] Mở cổng ra coi';
+            activePromptBait = true;
+            activePromptAction = () => {
+              world.openTrueGate();
+              audio.playIronGateCreak(item.position);
+              this.queuedDoom = 'knock_bait';
+            };
+            break;
+          }
+          // Already unlocked & walking inside yard before gate shuts -> hide prompt cleanly
+          if (this.trueGateOpened) continue;
         }
         if (item.id === 'fake_house_1_enter' && this.fakeHouseTrapState !== 'idle') continue;
         if (item.id === 'true_front_door_open' && (!inTrueYard || this.trueFrontDoorOpened)) continue;
@@ -1142,11 +1158,11 @@ export class TricksterDirector {
             world.baitItemMesh.visible = false;
             this.behindHauntTimer = 6.5;
             audio.playSlipperChaseBehind(playerPos, forward);
-            const d = this.extinguishFlame('Là tờ tiền vàng mã...', audio, hud);
+            const d = this.extinguishFlame('Cầm lên mới thấy... là tờ giấy tiền vàng bạc!', audio, hud);
             if (d) this.queuedDoom = d;
           } else if (item.id === 'fake_house_1_enter') {
             item.consumed = true;
-            if (playerPos.x < 4.1) playerPos.x = 4.15;
+            if (playerPos.x < 4.2) playerPos.x = 4.2;
             if (this.fakeHouseTrapState === 'idle') {
               this.fakeHouseTrapState = 'gate_slammed';
               this.fakeTrapHouseIdx = 1;
@@ -1179,7 +1195,7 @@ export class TricksterDirector {
     }
 
     if (!activePromptLabel && this.fakeRingState === 'ringing') {
-      activePromptLabel = '[E] Nghe máy: Ngoại đang gọi...';
+      activePromptLabel = '[E] Bắt máy: Ngoại đang gọi...';
       activePromptBait = true;
       activePromptAction = () => {
         this.fakeRingState = 'done';
@@ -1194,11 +1210,17 @@ export class TricksterDirector {
       };
     }
 
-    // Ông Chú Nón Lá prompt stays available while close to him at z = -257 (answering ALWAYS triggers faceless reveal -> instant kill!)
+    // Ông Chú Nón Lá prompt stays cleanly scoped near him (z in [-263.5, -252.0], dist <= 5.2m) — NEVER from far past the sign!
+    const distToNonLa = Math.hypot(
+      x - world.roadGhostRig.group.position.x,
+      z - world.roadGhostRig.group.position.z
+    );
     const nearNonLa =
       !this.nonLaRevealActive &&
       world.roadGhostRig.group.visible &&
-      Math.hypot(x - world.roadGhostRig.group.position.x, z - world.roadGhostRig.group.position.z) < 4.8;
+      z <= -252.0 &&
+      z >= -263.5 &&
+      distToNonLa <= 5.2;
     if (!activePromptLabel && nearNonLa) {
       activePromptLabel = '[E] Chỉ đường: "Dạ chú đi hướng này..."';
       activePromptBait = true;
@@ -1207,6 +1229,16 @@ export class TricksterDirector {
         this.nonLaRevealActive = true;
         this.nonLaRevealTimer = 0;
         this._nonLaStartPos.copy(world.roadGhostRig.group.position);
+        // Compute exact 1.10m standoff directly along player -> ghost direction so he NEVER glides through the camera!
+        const dx = this._nonLaStartPos.x - playerPos.x;
+        const dz = this._nonLaStartPos.z - playerPos.z;
+        const dist = Math.max(0.01, Math.hypot(dx, dz));
+        const standoff = Math.min(dist, 1.1);
+        this._nonLaStopPos.set(
+          playerPos.x + (dx / dist) * standoff,
+          0,
+          playerPos.z + (dz / dist) * standoff
+        );
         world.roadGhostRig.playClip('LookUpGrin', { loopOnce: true, forceRestart: true });
         audio.setNatureSilence(true);
         audio.playNonLaRevealLaugh(world.roadGhostRig.group.position);
@@ -1219,21 +1251,9 @@ export class TricksterDirector {
       activePromptLabel = this.baitCallPromptText;
       activePromptBait = true;
       const isBananaBait = this.baitCallIsBanana;
-      const isNonLaPrompt = this.baitCallPromptText.includes('Chỉ đường');
       activePromptAction = () => {
         this.baitCallTimer = 0;
         this.baitCallIsBanana = false;
-        if (isNonLaPrompt && world.roadGhostRig.group.visible) {
-          this.nonLaRevealActive = true;
-          this.nonLaRevealTimer = 0;
-          this._nonLaStartPos.copy(world.roadGhostRig.group.position);
-          world.roadGhostRig.playClip('LookUpGrin', { loopOnce: true, forceRestart: true });
-          audio.setNatureSilence(true);
-          audio.playNonLaRevealLaugh(world.roadGhostRig.group.position);
-          audio.triggerPlayerStartle(1.0);
-          hud.showSubtitle('"...Cảm ơn con..."', 1.4, true);
-          return;
-        }
         this.answeredCallsCount++;
         if (isBananaBait) {
           audio.playBananaSobbing(playerPos);

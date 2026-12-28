@@ -186,6 +186,10 @@ body,
   transition: opacity 0.2s ease;
 }
 
+#interact-prompt:empty {
+  display: none;
+}
+
 #interact-prompt.visible {
   opacity: 1;
 }

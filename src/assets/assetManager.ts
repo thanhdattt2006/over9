@@ -69,7 +69,8 @@ export class AssetManager {
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           const converted = mats.map((m) => this.ps1ifyLoadedMaterial(m, isCharacter));
           mesh.material = Array.isArray(mesh.material) ? converted : converted[0];
-          mesh.frustumCulled = true;
+          // Disable frustum culling on rigged SkinnedMesh characters so close-up bone animations never pop out!
+          mesh.frustumCulled = !isCharacter;
         }
       });
       this.modelTemplates.set(id, root);

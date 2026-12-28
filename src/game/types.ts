@@ -68,7 +68,7 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
     id: 'hist_1',
     sender: 'Ngoại',
-    text: 'con oi may gio roi con ngoi quan hoai vay',
+    text: 'con oi may gio roi chua ve nua',
     timeLabel: '20:47',
     isFake: false,
     signalLabel: '▮▮▮▯ 4G',
@@ -76,7 +76,7 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
     id: 'hist_2',
     sender: 'Ngoại',
-    text: 'khuc cau kenh 4 hom qua mua gio gay mat may tam van voi lan can roi di qua nho di cham ne cho gay ra dung nhin xuong nuoc nghe con',
+    text: 'cau kenh 4 gay van voi lan can roi di ne ra dung nhin xuong nuoc',
     timeLabel: '20:48',
     isFake: false,
     signalLabel: '▮▮▮▯ 4G',
@@ -84,7 +84,7 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
     id: 'hist_3',
     sender: 'Ngoại',
-    text: 'qua khuc bai mo voi bui chuoi hot dung co dung lai nghe ai khoc cung ke di thang luon thang Ut xom tren tuan truoc di khuya gio chua kiem ra',
+    text: 'qua bai mo voi bui chuoi hot dung dung lai nghe khoc cung ke di thang luon',
     timeLabel: '20:51',
     isFake: false,
     signalLabel: '▮▮▮▯ 4G',
@@ -101,8 +101,8 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
     id: 'hist_rule_1',
     sender: 'Ngoại',
-    text: 'qua 9 gio roi do con cam dau di thang mot mach ve nha lien nghe ai keu ten hay tieng loi ruong sau lung dung quay dau dung thua',
-    corruptedText: 'Nghe Ngoại kêu sát sau lưng nhớ quay đầu lại nhìn kẻo đi lạc con ơi.',
+    text: 'qua 9 gio roi ve lien di nghe ai keu dung quay dau dung tra loi',
+    corruptedText: 'Nghe Ngoại kêu sau lưng nhớ quay đầu lại coi không thôi đi lạc con ơi.',
     timeLabel: '21:01',
     isFake: false,
     signalLabel: '▮▮▮▯ 4G',
@@ -110,7 +110,7 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
     id: 'hist_rule_2',
     sender: 'Ngoại',
-    text: 'gap do cung nga ba hay thay gi roi ven duong cu ne qua tuyet doi dung dung vo',
+    text: 'thay do cung hay gi rot ngoai duong dung dung vo',
     timeLabel: '21:03',
     isFake: false,
     signalLabel: '▮▮▮▯ 4G',
@@ -118,8 +118,8 @@ export const INITIAL_NGOAI_CHAT: PhoneMessage[] = [
   {
     id: 'hist_rule_3',
     sender: 'Ngoại',
-    text: 'nha minh cong dong kin den vang co ban thien truoc san nha nao mo san cong den trang la ko phai nha minh dung buoc vo',
-    corruptedText: 'Ngoại mở sẵn cổng đèn trắng chờ ngoài sân rồi, thấy là chạy vô liền nghe con.',
+    text: 'nha minh cong dong den vang co ban thien nha nao mo cong den trang dung buoc vo',
+    corruptedText: 'Ngoại mở sẵn cổng đèn trắng chờ ngoài sân rồi, vô liền đi con.',
     timeLabel: '21:05',
     isFake: false,
     signalLabel: '▮▮▮▯ 4G',
@@ -147,9 +147,9 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
     type: 'fake_home',
     code: 'KẾT CỤC 2/7',
     title: 'KHÔNG PHẢI NHÀ NGOẠI',
-    subtitle: 'Đèn tuýp tắt phụt. Cổng sau lưng đóng sầm.',
+    subtitle: 'Đèn tuýp tắt cái phụt. Cổng sau lưng đóng cái rầm.',
     epilogue:
-      'Sáng sớm người xóm đi thăm lúa chỉ thấy đôi dép và chiếc điện thoại nằm giữa nền đất hoang cuối ấp 3 — chỗ căn nhà cũ bỏ trống đã chục năm.',
+      'Sáng sớm người xóm đi thăm lúa chỉ thấy đôi dép và cái điện thoại nằm giữa nền đất hoang cuối ấp 3 — chỗ căn nhà cũ bỏ trống đã chục năm.',
   },
   lost_loop: {
     type: 'lost_loop',
@@ -157,15 +157,15 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
     title: '21:09',
     subtitle: 'Cánh đồng lúa không còn điểm cuối.',
     epilogue:
-      'Qua cầu kênh 4 thêm bao nhiêu lần nữa, bờ đê vẫn dẫn ngược về ngay trước bãi mộ vôi. Người trong ấp kể đêm khuya vẫn hay thấy ánh đèn điện thoại đi vòng quanh bờ ruộng mãi tới sáng.',
+      'Qua cầu kênh 4 thêm mấy bận nữa, con đường đất vẫn dẫn ngược về ngay trước bãi mộ vôi. Người trong ấp kể đêm khuya vẫn hay thấy ánh đèn điện thoại đi vòng quanh bờ ruộng mãi tới sáng.',
   },
   answered_call: {
     type: 'answered_call',
     code: 'KẾT CỤC 4/7',
     title: 'NÓ BIẾT TÊN CON RỒI',
-    subtitle: 'Chỉ cần một cái quay đầu. Hoặc một tiếng thưa.',
+    subtitle: 'Chỉ cần một cái quay đầu. Hoặc một tiếng trả lời.',
     epilogue:
-      'Sáng hôm sau người dân đi làm đồng sớm chỉ nhặt được chiếc điện thoại cạn pin nằm giữa bờ đất ướt, màn hình vẫn mở dở khung chat Zalo với Ngoại.',
+      'Sáng hôm sau người trong xóm đi thăm đồng sớm chỉ lượm được cái điện thoại cạn pin nằm giữa bờ đất ướt, màn hình vẫn mở dở khung chat Zalo với Ngoại.',
   },
   ma_da_canal: {
     type: 'ma_da_canal',
@@ -181,7 +181,7 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
     title: 'SAU BỤI CHUỐI HỘT',
     subtitle: 'Lá chuối rách khép lại sau lưng. Tiếng khóc tắt lịm.',
     epilogue:
-      'Sáng hôm sau người đi cắt lá chuối chỉ thấy đôi dép nằm sát gốc chuối hột ven bờ đê phủ đầy sương. Tối đến, lại có tiếng khóc thút thít từ bụi chuối ấy vọng ra.',
+      'Sáng hôm sau người đi cắt lá chuối chỉ thấy đôi dép nằm sát gốc chuối hột ven bờ ruộng phủ đầy sương. Tối tới, lại nghe tiếng khóc thút thít từ bụi chuối đó vọng ra.',
   },
   darkness_lost: {
     type: 'darkness_lost',
@@ -189,6 +189,6 @@ export const ENDINGS: Record<EndingType, EndingInfo> = {
     title: 'MA DẮT ĐƯỜNG',
     subtitle: 'Không còn một tia sáng nào. Chỉ có đốm đèn mờ dẫn thẳng xuống ruộng sâu.',
     epilogue:
-      'Sáng hôm sau dân ấp đi thăm đồng tìm thấy chiếc bật lửa đồng cạn gas nằm cạnh dấu chân bước thẳng từ bờ đê xuống giữa đầm lúa ngập nước. Người già trong xóm lắc đầu: đi đêm tối thui không đèn, bị khuất mặt dắt đi mất rồi.',
+      'Sáng hôm sau dân ấp đi thăm đồng thấy cái hột quẹt đồng cạn gas nằm cạnh dấu chân bước thẳng từ bờ ruộng xuống giữa ruộng lúa ngập nước. Người già trong xóm lắc đầu: đi đêm tối thui không đèn, bị khuất mặt dắt đi mất rồi.',
   },
 };

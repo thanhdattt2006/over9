@@ -403,10 +403,10 @@ function toggleFlashlight(): void {
     audio.playFlashlightClick();
     phoneRig.flashDeadBattery();
     const msg = lighterRig?.isOutOfGas
-      ? 'Điện thoại hết pin, bật lửa cũng cạn sạch gas rồi...'
+      ? 'Điện thoại hết pin, hột quẹt cũng cạn sạch gas rồi...'
       : trickster.yangFlames <= 1
-        ? 'Điện thoại hết pin rồi... dương khí yếu, bật lửa không bắt được.'
-        : 'Điện thoại hết pin rồi... bấm [G] bật bật lửa.';
+        ? 'Điện thoại hết pin rồi... dương khí yếu quá, hột quẹt quẹt không lên.'
+        : 'Điện thoại hết pin rồi... bấm [G] bật hột quẹt.';
     hud.showSubtitle(msg, 2.8, Boolean(lighterRig?.isOutOfGas || trickster.yangFlames <= 1));
   } else {
     flashlightOn = !flashlightOn;
@@ -435,15 +435,15 @@ function toggleLighter(): void {
     if (res.outOfGas) {
       hud.showSubtitle(
         batteryPct > 0
-          ? 'Bật lửa hết gas rồi... phải dùng đèn điện thoại [F].'
+          ? 'Hột quẹt hết gas rồi... phải xài đèn điện thoại [F].'
           : 'Hết sạch gas, điện thoại cũng sập nguồn rồi...',
         2.8,
         batteryPct <= 0
       );
     } else if (res.blockedByYangOne) {
-      hud.showSubtitle('Dương khí yếu quá... bật lửa không bắt được nữa, chỉ còn đèn điện thoại [F].', 3.0, true);
+      hud.showSubtitle('Dương khí yếu quá... hột quẹt quẹt không lên lửa nữa, chỉ còn đèn điện thoại [F].', 3.0, true);
     } else if (res.misfired) {
-      hud.showSubtitle('Đá lửa xẹt... âm khí nặng, chưa bắt lửa.', 1.7, false);
+      hud.showSubtitle('Đá lửa xẹt... âm khí nặng quá, quẹt chưa lên.', 1.7, false);
     }
   }
 }
@@ -720,7 +720,7 @@ function animate(): void {
         const gasLeft = lighterRig ? !lighterRig.isOutOfGas && trickster.yangFlames > 1 : false;
         hud.showSubtitle(
           gasLeft
-            ? 'Điện thoại hết pin rồi... bấm [G] bật bật lửa dự phòng.'
+            ? 'Điện thoại hết pin rồi... bấm [G] bật hột quẹt dự phòng.'
             : 'Điện thoại sập nguồn rồi... không còn ánh sáng nào nữa.',
           3.6,
           true
@@ -807,21 +807,21 @@ function animate(): void {
       : null;
 
     if (lighterOut?.justLowGasWarning) {
-      hud.showSubtitle('Ngọn lửa yếu hẳn, chập chờn... bật lửa sắp cạn gas.', 2.8, false);
+      hud.showSubtitle('Ngọn lửa yếu hẳn, chập chờn... hột quẹt sắp cạn gas.', 2.8, false);
     } else if (lighterOut?.justRanOutOfGas) {
       audio.playLighterBlowOut();
       audio.setLighterBurnLoop(false);
       hud.showSubtitle(
         batteryPct > 0
-          ? 'Bật lửa cạn sạch gas rồi... chuyển sang đèn điện thoại [F].'
-          : 'Bật lửa cạn sạch gas rồi... tối thui rồi.',
+          ? 'Hột quẹt cạn sạch gas rồi... chuyển sang đèn điện thoại [F].'
+          : 'Hột quẹt cạn sạch gas rồi... tối thui rồi.',
         3.2,
         true
       );
     } else if (lighterOut?.justSnuffedByYangOne) {
       audio.playLighterBlowOut();
       audio.setLighterBurnLoop(false);
-      hud.showSubtitle('Dương khí yếu quá... ngọn lửa phụt tắt hẳn.', 3.0, true);
+      hud.showSubtitle('Dương khí yếu quá... ngọn lửa tắt ngúm hẳn.', 3.0, true);
     } else if (lighterOut?.justSnuffedByYin) {
       audio.playLighterBlowOut();
       audio.setLighterBurnLoop(false);

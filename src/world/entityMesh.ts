@@ -171,27 +171,43 @@ export function createStrikeFaceRig(assets: AssetManager, textures: RuralTexture
   const group = new THREE.Group();
   group.visible = false;
 
-  const faceMat = createPS1Material({
+  const faceMat = new THREE.MeshBasicMaterial({
     map: textures.jumpscareFace,
     color: 0xf4f6f2,
-    unlit: true,
     fog: false,
-  }) as THREE.MeshBasicMaterial;
+    depthTest: false,
+    depthWrite: false,
+  });
 
-  // Slightly curved plane feels unsettlingly volumetric inches from the camera lens
+  // Fullscreen pitch-black backing quad ensures ZERO 3D geometry, sky gaps, or tilted square edges ever leak around jumpscares!
+  const backdropMat = new THREE.MeshBasicMaterial({
+    color: 0x020305,
+    fog: false,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), backdropMat);
+  backdrop.position.set(0, 0, -0.04);
+  backdrop.renderOrder = 997;
+  backdrop.frustumCulled = false;
+  group.add(backdrop);
+
+  // Slightly curved plane feels unsettlingly volumetric inches from the camera lens (no PS1 vertex wobble tearing card edges!)
   const buildCurvedCard = (size: number): THREE.PlaneGeometry => {
     const geo = new THREE.PlaneGeometry(size, size, 4, 4);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
-      pos.setZ(i, -0.055 * (x * x + y * y) * 6.0);
+      pos.setZ(i, -0.042 * (x * x + y * y) * 5.0);
     }
     geo.computeVertexNormals();
     return geo;
   };
 
-  const mainFace = new THREE.Mesh(buildCurvedCard(0.56), faceMat);
+  const mainFace = new THREE.Mesh(buildCurvedCard(0.64), faceMat);
+  mainFace.renderOrder = 998;
+  mainFace.frustumCulled = false;
   group.add(mainFace);
 
   // Ma Da wet reaching drowned hands gripping screen edges from below (real Blender 3D mada_hands_pov.glb!)
@@ -204,23 +220,33 @@ export function createStrikeFaceRig(assets: AssetManager, textures: RuralTexture
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const cloned = mats.map((m) => {
           const src = m as THREE.MeshLambertMaterial;
-          return createPS1Material({
+          return new THREE.MeshBasicMaterial({
             color: src.color ? src.color.clone().multiplyScalar(1.35) : 0x2a3b34,
-            unlit: true,
             fog: false,
+            depthTest: false,
+            depthWrite: false,
           });
         });
         mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+        mesh.renderOrder = 1000;
+        mesh.frustumCulled = false;
       }
     });
     realHands.position.set(0, -0.34, 0.08);
     maDaHands.add(realHands);
   } else {
-    const handMat = createPS1Material({ color: 0x1d2925, unlit: true, fog: false });
+    const handMat = new THREE.MeshBasicMaterial({
+      color: 0x1d2925,
+      fog: false,
+      depthTest: false,
+      depthWrite: false,
+    });
     for (const side of [-1, 1]) {
       const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.34, 0.06), handMat);
       forearm.position.set(side * 0.24, -0.18, 0.06);
       forearm.rotation.set(0.35, 0, -side * 0.32);
+      forearm.renderOrder = 1000;
+      forearm.frustumCulled = false;
       maDaHands.add(forearm);
     }
   }
@@ -229,21 +255,26 @@ export function createStrikeFaceRig(assets: AssetManager, textures: RuralTexture
 
   // Flanking double-exposure shadow faces for Ma Giấu 3-direction surround ambush!
   const flankFaces = new THREE.Group();
-  const flankMat = createPS1Material({
+  const flankMat = new THREE.MeshBasicMaterial({
     map: textures.jumpscareFace,
     color: 0x89d6c6,
     transparent: true,
     opacity: 0.72,
-    unlit: true,
     fog: false,
+    depthTest: false,
+    depthWrite: false,
   });
-  const flankGeo = buildCurvedCard(0.46);
+  const flankGeo = buildCurvedCard(0.5);
   const leftFlank = new THREE.Mesh(flankGeo, flankMat);
-  leftFlank.position.set(-0.34, 0.03, 0.07);
+  leftFlank.position.set(-0.36, 0.03, 0.07);
   leftFlank.rotation.y = 0.48;
+  leftFlank.renderOrder = 999;
+  leftFlank.frustumCulled = false;
   const rightFlank = new THREE.Mesh(flankGeo, flankMat);
-  rightFlank.position.set(0.34, -0.02, 0.07);
+  rightFlank.position.set(0.36, -0.02, 0.07);
   rightFlank.rotation.y = -0.48;
+  rightFlank.renderOrder = 999;
+  rightFlank.frustumCulled = false;
   flankFaces.add(leftFlank, rightFlank);
   flankFaces.visible = false;
   group.add(flankFaces);
