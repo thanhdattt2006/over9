@@ -11,6 +11,7 @@ export interface EntityRig {
   faceCameraY: (cameraPos: THREE.Vector3) => void;
   updateAnimation: (dt: number) => void;
   playClip: (name: string, options?: { loopOnce?: boolean; forceRestart?: boolean }) => void;
+  setHorrorForm: (active: boolean) => void;
 }
 
 export interface StrikeFaceRig {
@@ -57,10 +58,17 @@ export function createApparitionRig(
   let mixer: THREE.AnimationMixer | null = null;
   const actions = new Map<string, THREE.AnimationAction>();
   let activeAction: THREE.AnimationAction | null = null;
+  const disguiseNodes: THREE.Object3D[] = [];
+  const horrorNodes: THREE.Object3D[] = [];
 
   if (customModel) {
     is3DModel = true;
     customModel.position.y = hoverY;
+    customModel.traverse((o) => {
+      const low = o.name.toLowerCase();
+      if (low.startsWith('disguise_')) disguiseNodes.push(o);
+      else if (low.startsWith('horror_')) horrorNodes.push(o);
+    });
     group.add(customModel);
 
     const clips = assets.getAnimations(customSlot);
@@ -137,7 +145,17 @@ export function createApparitionRig(
     activeAction = next;
   };
 
-  return { group, is3DModel, setSway, faceCameraY, updateAnimation, playClip };
+  const setHorrorForm = (active: boolean): void => {
+    for (let i = 0; i < disguiseNodes.length; i++) {
+      disguiseNodes[i].visible = !active;
+    }
+    for (let i = 0; i < horrorNodes.length; i++) {
+      horrorNodes[i].visible = active;
+    }
+  };
+  setHorrorForm(false);
+
+  return { group, is3DModel, setSway, faceCameraY, updateAnimation, playClip, setHorrorForm };
 }
 
 /**

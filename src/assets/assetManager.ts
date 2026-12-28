@@ -57,12 +57,17 @@ export class AssetManager {
     try {
       const gltf = await this.gltfLoader.loadAsync(url);
       const root = gltf.scene;
+      let isCharacter = false;
+      root.traverse((obj) => {
+        if ((obj as THREE.SkinnedMesh).isSkinnedMesh) isCharacter = true;
+      });
       // Convert every loaded mesh material into crisp PS1 retro shading + vertex snapping
+      // Characters use PS1 Gouraud smooth shading + NearestFilter photo textures (never flat faceted clay!)
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          const converted = mats.map((m) => this.ps1ifyLoadedMaterial(m));
+          const converted = mats.map((m) => this.ps1ifyLoadedMaterial(m, isCharacter));
           mesh.material = Array.isArray(mesh.material) ? converted : converted[0];
           mesh.frustumCulled = true;
         }
@@ -76,7 +81,7 @@ export class AssetManager {
     }
   }
 
-  private ps1ifyLoadedMaterial(src: THREE.Material): THREE.Material {
+  private ps1ifyLoadedMaterial(src: THREE.Material, isCharacter = false): THREE.Material {
     const std = src as THREE.MeshStandardMaterial;
     const map = std.map ?? null;
     if (map) {
@@ -85,13 +90,16 @@ export class AssetManager {
       map.generateMipmaps = false;
       map.needsUpdate = true;
     }
+    const colorScale = isCharacter && map ? 0.78 : 0.88;
     const lambert = new THREE.MeshLambertMaterial({
-      color: std.color ? std.color.clone().multiplyScalar(0.88) : new THREE.Color(0x9a988e),
+      color: std.color ? std.color.clone().multiplyScalar(colorScale) : new THREE.Color(isCharacter ? 0xf2efe8 : 0x9a988e),
       map,
+      emissive: std.emissive ? std.emissive.clone() : new THREE.Color(0x000000),
+      emissiveIntensity: std.emissiveIntensity ?? 1.0,
       transparent: std.transparent || Boolean(std.alphaMap),
       alphaTest: std.alphaTest > 0 ? std.alphaTest : std.transparent ? 0.35 : 0,
       side: std.side,
-      flatShading: true,
+      flatShading: !(isCharacter && Boolean(map)),
     });
     return applyPS1VertexSnap(lambert);
   }

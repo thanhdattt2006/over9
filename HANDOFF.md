@@ -2,7 +2,7 @@
 
 > **Mục đích file này:** Cung cấp toàn bộ ngữ cảnh hiện tại, cấu trúc mã nguồn, tọa độ map, quy ước làm việc và các bước tiếp theo để **bất kỳ phiên chat mới nào** có thể tiếp quản ngay lập tức mà **không mất thông tin hay ảo giác**.
 >
-> **Cập nhật lần cuối:** 2026-12-27 (Hoàn tất **Đại tu 6 cơ chế kinh dị & nhịp Jumpscare tức thì**: 3 bẫy Ma Da Cầu Kênh 4 + POV kéo gãy lan can, Ông Chú Nón Lá vô diện cười creepy, Chó Tru nghe xa→gần + đi chậm + chỉ bật lửa + cúi thấp, Zalo 1 chiều, Nhà Giả đóng cổng "ĐÙNG!" + `"Đi vào nhà thôi con..."`, và ma trận Jumpscare tức thì vs 3 ngoại lệ trễ ngắn `3.5s`)
+> **Cập nhật lần cuối:** 2026-12-28 (Hoàn tất **Tái tạo 3 nhân vật 3D có da thịt & UV texture chiếu trực tiếp từ ảnh 2D thật + Cơ chế biến hình 2 Dạng `Disguise → HorrorForm` + PS1 Gouraud Smooth Shading** cho `ghost_grandma.glb`, `ghost_nonla.glb`, `stray_dog.glb`)
 
 ---
 
@@ -16,8 +16,8 @@
 | **GitHub Repo** | https://github.com/thanhdattt2006/over9 (nhánh `main`) |
 | **Live Production URL** | **https://over9.tdat.dev/** (GitHub Pages qua `.github/workflows/deploy-pages.yml`) |
 | **Stack** | Three.js `^0.172.0` · TypeScript `^5.7.3` (`strict`) · Vite `^6.1.0` · Native Web Audio API (HRTF + Convolver Reverb) |
-| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`272 kB`, `three` ~`543 kB`), **`34–126 DRAW`**, **`50.4k–72.4k tris`** (`< 80k` toàn map), **`0` console/WebGL/404 errors** |
-| **Trạng thái Git gần nhất** | `149e613` → `928cd5e` (P0.1 lighter) → `2a3a33c` (P0.2 stamina) → `3e11609` (gas `66%`, `7/7`, cổng, 12 đèn, clock `5x`) → `a67d4ec` (9 model Blender 3D + `7/7` jumpscare) → commit đại tu 6 cơ chế ma quỷ & jumpscare tức thì trên nhánh `main` (chưa push). |
+| **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`273 kB`, `three` ~`543 kB`), **`36–126 DRAW`**, **`51.6k–72.4k tris`** (`< 80k` toàn map, `93–120 FPS` trên các cảnh nhân vật mới), **`0` console/WebGL/404 errors** |
+| **Trạng thái Git gần nhất** | `928cd5e` (P0.1 lighter) → `2a3a33c` (P0.2 stamina) → `3e11609` (gas `66%`, `7/7`, cổng, 12 đèn, clock `5x`) → `a67d4ec` (9 model Blender 3D) → `cbb22e8` (đại tu 6 cơ chế kinh dị & jumpscare tức thì) → commit tái tạo 3 nhân vật 3D có UV texture ảnh thật & biến hình 2 dạng trên nhánh `main` (chưa push). |
 
 ---
 
@@ -48,7 +48,10 @@ Người chơi xuất phát ở `(x = 0, y = 1.65, z = +3.0)` và đi theo hư�
 - **9 Model 3D PS1 Tự Dựng Trong Blender 5.3 (`public/assets/custom/models/`, tổng ~4.8k tris) & `AnimationMixer` (`SkeletonUtils.clone`):**
   - **POV & Jumpscare:** `smartphone_pov.glb` (580 tris, bỏ khối tay hộp), `mada_hands_pov.glb` (728 tris, hai bàn tay Ma Da có móng vuốt bám ống kính).
   - **Đạo cụ miền Tây:** `hammock_cafe.glb` (856 tris, 2 võng đung đưa từ móc cột ở Cà Phê Út Tư), `ban_thien_shrine.glb` (384 tris, Bàn Thiên mái cong + 3 nén nhang cháy đỏ), `bait_keys.glb` (480 tris, chùm 3 chìa khóa rơi ở `-84`), `water_hyacinth.glb` (196 tris, 20 cụm lục bình `InstancedMesh` 1 draw call trên Cầu Kênh 4).
-  - **Nhân vật 3D có xương (`THREE.AnimationMixer`):** `ghost_nonla.glb` (678 tris, `Idle` + `Walk` cho Ông Chú Nón Lá & đoàn Chó Tru), `ghost_grandma.glb` (698 tris, `Wave` + `Idle` vẫy gọi ở Nhà Giả #1), `stray_dog.glb` (324 tris, `Idle` cho chó làng cạnh bụi chuối `-434` và trong sân Nhà Ngoại `-676.6`).
+  - **Nhân vật 3D có xương (`THREE.AnimationMixer`, Gouraud Smooth PS1 Shading + UV Texture ảnh thật đóng gói trong `.glb` + biến hình 2 Dạng `setHorrorForm`):**
+    - `ghost_nonla.glb` (`BowIdle`/`LookUpGrin`/`Walk`/`Idle`): chiếu từ `apparition_nonla.jpg` (nón lá đan tre, áo bà ba nâu lấm bùn) → biến sang mặt vô diện chiếu từ `jumpscare_nonla_faceless.jpg` + kéo cao `+14%` ngay trước Jumpscare!
+    - `ghost_grandma.glb` (`Wave`/`Idle`/`HorrorLunge`): chiếu từ `apparition_baba.jpg` + mặt Ngoại hiền → biến sang mặt mắt đen cười ngoác từ `jumpscare_fake_grandma.jpg`, tóc xõa rối, cổ nghiêng vẹo & hai tay chộp tới (`0.45s` cận cảnh trước Jumpscare Nhà Giả)!
+    - `stray_dog.glb` (`Idle`): chiếu từ ảnh chụp *chó cỏ* vàng lửa đeo vòng cổ đỏ ở sân Nhà Ngoại (`-676.6`), và biến thể phủ bùn tối + cặp mắt phát sáng mờ ven bụi chuối Chó Tru (`-434`).
 - **6 Ảnh Jumpscare Độc Bản (`public/assets/generated/`) + Cảnh Bắt POV Mắt Người (`jumpscareDirector.ts`):**
   1. `jumpscare_mada.jpg` + `mada_hands_pov.glb` → Kéo tụt xuống nước (`uSubmergeTint`).
   2. `jumpscare_fake_grandma.jpg` → Ngã ngửa ra sân tối sầm.

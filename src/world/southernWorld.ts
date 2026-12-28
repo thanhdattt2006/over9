@@ -1668,12 +1668,22 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     if (!dog) return;
     if (darkCoat) {
       dog.traverse((o) => {
+        const low = o.name.toLowerCase();
+        if (low.includes('collar')) {
+          o.visible = false;
+          return;
+        }
         if ((o as THREE.Mesh).isMesh) {
           const mesh = o as THREE.Mesh;
+          if (low.includes('eye')) {
+            // Eerie faint pale tapetum-lucidum eye glint in the dark banana grove!
+            mesh.material = createPS1Material({ color: 0xcbe8dc, unlit: true });
+            return;
+          }
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           const tinted = mats.map((m) => {
             const c = m.clone() as THREE.MeshLambertMaterial;
-            if (c.color) c.color.multiplyScalar(0.62);
+            if (c.color) c.color.multiplyScalar(0.56);
             return c;
           });
           mesh.material = Array.isArray(mesh.material) ? tinted : tinted[0];
@@ -2282,6 +2292,8 @@ transformed.x += (slowSway + ghostShake) * topMask;`
   const resetRoadGhost = (): void => {
     roadGhostRig.group.visible = true;
     roadGhostRig.group.position.set(1.55, 0, -257);
+    roadGhostRig.group.scale.set(1, 1, 1);
+    roadGhostRig.setHorrorForm(false);
     roadGhostRig.playClip('BowIdle', { forceRestart: true });
   };
 
@@ -2301,7 +2313,11 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     fakeGate2Pivot.rotation.y = -0.4;
     fakeGate2Collider.solid = false;
     fakeHouse1Grandma.group.position.set(6.2, 0.02, f1Z - 0.2);
+    fakeHouse1Grandma.setHorrorForm(false);
+    fakeHouse1Grandma.playClip('Wave', { forceRestart: true });
     fakeHouse2Ghost.group.position.set(7.7, 0.02, f2Z + 0.9);
+    fakeHouse2Ghost.setHorrorForm(false);
+    fakeHouse2Ghost.playClip('Wave', { forceRestart: true });
   };
 
   const moveFakeGrandmaBehind = (
@@ -2313,6 +2329,8 @@ transformed.x += (slowSway + ghostShake) * topMask;`
     const rig = houseIndex === 1 ? fakeHouse1Grandma : fakeHouse2Ghost;
     rig.group.visible = true;
     rig.group.position.set(worldX, 0.02, worldZ);
+    rig.setHorrorForm(true);
+    rig.playClip('HorrorLunge', { loopOnce: true, forceRestart: true });
     rig.faceCameraY(cameraPos);
   };
 

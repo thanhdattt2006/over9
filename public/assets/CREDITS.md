@@ -37,9 +37,9 @@
 - `ban_thien_shrine.glb` (384 tris) — Traditional Mekong *Bàn Thiên* altar pillar with curved tile roof & 3 glowing incense sticks
 - `bait_keys.glb` (480 tris) — Dropped fanned keychain with 3 cut vintage keys (`z = -84`)
 - `water_hyacinth.glb` (196 tris) — Instanced 3D canal water hyacinth rosettes (*lục bình Cầu Kênh 4*)
-- `ghost_nonla.glb` (678 tris, rigged `Idle`/`Walk`) — Tall gaunt 3D conical-hat figure (*Ông Chú Nón Lá* & procession)
-- `ghost_grandma.glb` (698 tris, rigged `Wave`/`Idle`) — Beckoning 3D impostor grandmother (*Ngoại giả Nhà Giả #1*)
-- `stray_dog.glb` (324 tris, rigged `Idle`) — Sitting 3D rural village dog (Chó Tru roadside & Grandma's yard)
+- `ghost_nonla.glb` (3,000 tris total across dual forms, rigged `BowIdle`/`LookUpGrin`/`Walk`/`Idle`) — Photo-projected 2-form 3D conical-hat figure (realistic muddy farmer disguise → bone-white faceless grin horror form)
+- `ghost_grandma.glb` (3,264 tris total across dual forms, rigged `Wave`/`Idle`/`HorrorLunge`) — Photo-projected 2-form 3D impostor grandmother (warm kind Mekong grandma disguise → crooked-neck black-eyed grinning horror form)
+- `stray_dog.glb` (1,320 tris, rigged `Idle`) — Photo-projected sitting 3D Vietnamese *chó cỏ* village dog (warm golden-tan coat with red collar at Grandma's yard; dark mud-coated with eerie pale eyes near Chó Tru)
 
 ## 6. Optional User Custom Drop-Zone (`public/assets/custom/`)
 - Supports drop-in `.glb`, `.png`, `.mp3/.wav`, and `.mp4` overrides documented in `ASSET_PROMPTS.md`.

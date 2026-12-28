@@ -100,7 +100,7 @@ export class TricksterDirector {
   private choTruLookUpGrace = 0;
 
   // Fake House #1 & #2 gate-slam & beckon trap state
-  private fakeHouseTrapState: 'idle' | 'gate_slammed' | 'beckoned' = 'idle';
+  private fakeHouseTrapState: 'idle' | 'gate_slammed' | 'beckoned' | 'reveal_hold' = 'idle';
   private fakeTrapHouseIdx: 1 | 2 = 1;
   private fakeTrapTimer = 0;
 
@@ -587,21 +587,27 @@ export class TricksterDirector {
     if (this.nonLaRevealActive) {
       lockMovement = true;
       this.nonLaRevealTimer += dt;
+      // Switch from realistic farmer Disguise -> bone-white Faceless Grin Horror Form as he lifts his head!
+      if (this.nonLaRevealTimer >= 0.22) {
+        world.roadGhostRig.setHorrorForm(true);
+      }
       const gx = world.roadGhostRig.group.position.x;
-      if (this.nonLaRevealTimer > 0.42) {
-        const approachT = Math.min(1, (this.nonLaRevealTimer - 0.42) / 0.8);
+      if (this.nonLaRevealTimer > 0.35) {
+        const approachT = Math.min(1, (this.nonLaRevealTimer - 0.35) / 0.85);
+        // Unnaturally stretches +14% taller as he glides toward the player!
+        world.roadGhostRig.group.scale.set(1.0, THREE.MathUtils.lerp(1.0, 1.14, approachT), 1.0);
         const targetX = THREE.MathUtils.lerp(
           this._nonLaStartPos.x,
-          playerPos.x + (gx >= playerPos.x ? 0.52 : -0.52),
-          approachT * 0.72
+          playerPos.x + (gx >= playerPos.x ? 0.45 : -0.45),
+          approachT * 0.78
         );
-        const targetZ = THREE.MathUtils.lerp(this._nonLaStartPos.z, playerPos.z - 0.75, approachT * 0.72);
+        const targetZ = THREE.MathUtils.lerp(this._nonLaStartPos.z, playerPos.z - 0.68, approachT * 0.78);
         world.roadGhostRig.group.position.x = targetX;
         world.roadGhostRig.group.position.z = targetZ;
       }
       this._forcedLookVec.set(
         world.roadGhostRig.group.position.x,
-        1.58,
+        1.64,
         world.roadGhostRig.group.position.z
       );
       forcedLookTarget = this._forcedLookVec;
@@ -1033,6 +1039,22 @@ export class TricksterDirector {
       this.fakeTrapTimer += dt;
       this.trackingTear = Math.max(this.trackingTear, 0.42 + this.fakeTrapTimer * 0.16);
       if ((this.fakeTrapTimer >= 0.25 && forward.x > 0.45) || this.fakeTrapTimer >= 3.0) {
+        this.fakeHouseTrapState = 'reveal_hold';
+        this.fakeTrapTimer = 0;
+        const rig = this.fakeTrapHouseIdx === 1 ? world.fakeHouse1Grandma : world.fakeHouse2Ghost;
+        audio.playNonLaRevealLaugh(rig.group.position);
+        audio.triggerPlayerStartle(1.0);
+      }
+    } else if (this.fakeHouseTrapState === 'reveal_hold') {
+      // Brief 0.45s heart-stopping 3D close-up locking straight onto Grandma's transformed black-eyed grinning face!
+      lockMovement = true;
+      this.fakeTrapTimer += dt;
+      const rig = this.fakeTrapHouseIdx === 1 ? world.fakeHouse1Grandma : world.fakeHouse2Ghost;
+      this._forcedLookVec.set(rig.group.position.x, 1.48, rig.group.position.z);
+      forcedLookTarget = this._forcedLookVec;
+      this.trackingTear = 0.88;
+      cameraShake = Math.max(cameraShake, 0.55);
+      if (this.fakeTrapTimer >= 0.45) {
         doomTriggered = 'fake_home';
       }
     }
