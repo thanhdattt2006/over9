@@ -1,0 +1,26 @@
+{
+  "name": "HƠN CHÍN GIỜ",
+  "short_name": "Hơn Chín Giờ",
+  "description": "Game kinh dị tâm lý dân gian Miền Tây góc nhìn thứ nhất phong cách Retro PS1 chơi trực tiếp trên trình duyệt.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050911",
+  "theme_color": "#050911",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

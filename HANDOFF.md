@@ -2,7 +2,7 @@
 
 > **Mục đích file này:** Cung cấp toàn bộ ngữ cảnh hiện tại, cấu trúc mã nguồn, tọa độ map, quy ước làm việc và các bước tiếp theo để **bất kỳ phiên chat mới nào** có thể tiếp quản ngay lập tức mà **không mất thông tin hay ảo giác**.
 >
-> **Cập nhật lần cuối:** 2026-12-28 (Hoàn tất **Ma Bụi Chuối 3D 2 dạng `ghost_banana.glb` + cảnh 3D lao vọt ra chộp kéo `0.78s` + sửa đúng hướng kéo `contextSide`**, cập nhật 3 câu tin nhắn Zalo tự nhiên của Ngoại, vá 6 lỗi mức Cao gồm audio đèn đường CC0 thật / `fake_grandma` knockback / 5 chỗ thiếu `reset()` / tối ưu Zero-GC, xóa 18 mục Dead Code & Dead Asset, và gom mốc tọa độ vào `src/world/worldLayout.ts`)
+> **Cập nhật lần cuối:** 2026-12-28 (Hoàn tất gói **SEO, Open Graph (`public/og-cover.jpg` `1200×630`), Bộ Web Avatar / Favicon / PWA (`favicon.ico`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `site.webmanifest`, `robots.txt`, `sitemap.xml`) và xác minh Google Search Console**; cùng với đợt **Ma Bụi Chuối 3D `ghost_banana.glb` + cảnh lao ra kéo đúng hướng `contextSide` + dọn 18 mục Dead Code & tối ưu Zero-GC**)
 
 ---
 
@@ -17,7 +17,7 @@
 | **Live Production URL** | **https://over9.tdat.dev/** (GitHub Pages qua `.github/workflows/deploy-pages.yml`) |
 | **Stack** | Three.js `^0.172.0` · TypeScript `^5.7.3` (`strict`) · Vite `^6.1.0` · Native Web Audio API (HRTF + Convolver Reverb) |
 | **Build & Hiệu năng đã kiểm chứng** | `npm run typecheck && npm run build` exit `0` (`index` ~`273 kB`, `three` ~`543 kB`), **`36–126 DRAW`**, **`51.6k–72.4k tris`** (`< 80k` toàn map, `93–120 FPS` trên các cảnh nhân vật mới), **`0` console/WebGL/404 errors** |
-| **Trạng thái Git gần nhất** | `cbb22e8` → `01b299d` (3 nhân vật 3D UV ảnh thật) → `767279b` (jumpscare depth/Non La/cổng Nhà Thật/Miền Tây) → commit Ma Bụi Chuối 3D `ghost_banana.glb`, cảnh lao ra chộp kéo, dọn dead code & tối ưu Zero-GC trên nhánh `main` (chưa push). |
+| **Trạng thái Git gần nhất** | `cbb22e8` → `01b299d` (3 nhân vật 3D UV ảnh thật) → `767279b` (jumpscare depth/Non La/cổng Nhà Thật/Miền Tây) → `9d9a48c` (Ma Bụi Chuối 3D `ghost_banana.glb`, dọn dead code & Zero-GC) → gói SEO, Open Graph, Favicon/Avatar & Google Search Console verification (đã push `origin/main`). |
 
 ---
 

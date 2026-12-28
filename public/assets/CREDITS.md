@@ -25,10 +25,11 @@
   - *40 CC0 Water Splash & Slime SFX*, *Water Splash & Drowning* — Ma Da canal bursts & ankle-drag drowning gurgle
   - *Crickets Loop*, *Dog Barking Mono*, *Wolf Monster Howl*, *Rain & Long Thunder* — Authentic rural night ambience, dogs & heat lightning
 
-## 4. Generated Art (`public/assets/generated/`)
+## 4. Generated Art (`public/assets/generated/` & `public/`)
 - 5 distinct 3D world apparition cutouts (`apparition_baba.jpg`, `apparition_nonla.jpg`, `apparition_banana.jpg`, `apparition_tall_shadow.jpg`, `apparition_mada_water.jpg`) + `canal_drowned_face.jpg`
 - 7 bespoke close-up ghost horror portraits (`jumpscare_face_vhs.jpg`, `jumpscare_mada.jpg`, `jumpscare_fake_grandma.jpg`, `jumpscare_banana_ghost.jpg`, `jumpscare_nonla.jpg`, `jumpscare_nonla_faceless.jpg`, `jumpscare_darkness_lure.jpg`)
 - Southern wetland foliage (`rice_stalks.jpg`, `nipa_palm.jpg`, `coconut_frond_single.jpg`, `banana_clump.jpg`)
+- Web SEO & branding pack (`public/og-cover.jpg` `1200×630` Open Graph key art + `favicon.ico`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` *nón lá & brass lighter flame* emblem)
 
 ## 5. Custom Low-Poly PS1 3D Assets Built in Blender 5.3 (`public/assets/custom/models/`)
 - `smartphone_pov.glb` (580 tris) — First-person chamfered smartphone body with bezel, buttons & dual camera island
